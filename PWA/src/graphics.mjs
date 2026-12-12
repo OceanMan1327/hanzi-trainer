@@ -1,26 +1,39 @@
+import {fetchResource} from './offline.mjs';
 export const hanCharacters=text=>[...text].filter(c=>/\p{Script=Han}/u.test(c));
-const read=async path=>{
-  const response=await fetch(path);
-  if(!response.ok)throw Error('Missing local resource: '+path);
-  return response;
-};
+const read=fetchResource;
 export async function expandGzip(response){
   return new Response(response.body.pipeThrough(new DecompressionStream('gzip')));
 }
-let strokeFiles,reference;
+let strokeIndex,reference,legacyArchive;
+const packs=new Map();
 const recent=new Map();
 export async function strokes(character) {
   if(recent.has(character))return recent.get(character);
-  strokeFiles??=Promise.all(['characters.idx','characters.hanzi'].map(async name=>(await read('./data/stroke-order/'+name)).arrayBuffer()))
-    .catch(error=>{strokeFiles=undefined;throw error;});
-  const [index,content]=await strokeFiles;
+  strokeIndex??=read('./data/stroke-order/characters.idx').then(response=>response.arrayBuffer())
+    .catch(error=>{strokeIndex=undefined;throw error;});
+  const index=await strokeIndex;
   const table=new DataView(index), code=character.codePointAt(0);
   let min=0,max=index.byteLength/12-1;
   while(min<=max){
     const middle=(min+max)>>1, slot=middle*12, value=table.getUint32(slot,true);
     if(value===code){
       const offset=table.getUint32(slot+4,true),size=table.getUint32(slot+8,true);
-      const glyph=await (await expandGzip(new Response(content.slice(offset,offset+size)))).json();
+      const group=middle>>8;
+      if(!packs.has(group)){
+        const load=async()=>{
+          legacyArchive??=fetch('./__legacy__/data/stroke-order/characters.hanzi')
+            .then(response=>response.ok?response.arrayBuffer():null).catch(()=>null);
+          const legacy=await legacyArchive;
+          if(legacy)return {content:legacy,legacy:true};
+          const file=await read('./data/stroke-order/packs/'+group+'.hanzi');
+          return {content:await file.arrayBuffer(),legacy:false};
+        };
+        packs.set(group,load().catch(error=>{packs.delete(group);throw error;}));
+        if(packs.size>6)packs.delete(packs.keys().next().value);
+      }
+      const {content,legacy}=await packs.get(group);
+      const start=legacy?offset:new DataView(content).getUint32((middle%256)*4,true);
+      const glyph=await (await expandGzip(new Response(content.slice(start,start+size)))).json();
       recent.set(character,glyph);if(recent.size>24)recent.delete(recent.keys().next().value);
       return glyph;
     }

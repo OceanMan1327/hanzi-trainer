@@ -1,7 +1,8 @@
 import {el,button,title,muted,panel,confirmAction} from './dom.mjs';
 import {current,result,grade,next,makeSession,typedPinyin,tones,MY_GROUP} from './logic.mjs';
 import {showHanzi,readingPanel,breakdownPanels,personalMnemonic} from './word-ui.mjs';
-const description={'hsk':'♧','topics':'▦','essentials':'▤','frequency':'≡'};
+import {icon} from './icons.mjs';
+const categoryIcons={hsk:'study_cap',topics:'study_grid',essentials:'license_book',frequency:'study_ordered'};
 export function groupList(app,{study=false,onSelect}) {
   const block=el('div',{role:study?'radiogroup':undefined,'aria-label':study?'Study group':undefined});
   let expanded=study?app.studyExpanded:app.wordsExpanded;
@@ -15,8 +16,8 @@ export function groupList(app,{study=false,onSelect}) {
     const groups=app.groups.groups.filter(group=>group.category===category.id);
     const chosen=study?groups.find(g=>g.id===selected):null;
     const open=study?expanded===category.id:expanded.has(category.id);
-    const header=button(el('div',{class:'row'},el('span',{class:'accent','aria-hidden':'true'},description[category.id]??'▤'),
-      el('span',{class:'grow'},category.name,chosen&&!open?muted(chosen.name):null),open?'⌃':'⌄'),()=>{
+    const header=button(el('div',{class:'row'},icon(categoryIcons[category.id],22,'accent'),
+      el('span',{class:'grow'},category.name,chosen&&!open?muted(chosen.name):null),icon('word_chevron',20,open?'chevron-open':'')),()=>{
       if(study)app.studyExpanded=open?null:category.id;
       else if(open)expanded.delete(category.id);else expanded.add(category.id);
       app.render(true);
@@ -25,8 +26,8 @@ export function groupList(app,{study=false,onSelect}) {
   }
   return block;
   function choice(name,count,id){
-    return button(el('div',{class:'row'},el('span',{class:'grow'},name,muted(count+' characters')),
-      study?(selected===id?'◉':'○'):'›'),()=>pick(id),
+    return button(el('div',{class:'row'},id===MY_GROUP?icon('bookmark_add',22,'accent'):null,el('span',{class:'grow'},name,muted(count+' characters')),
+      study?el('span',{class:'selection-dot','data-selected':String(selected===id),'aria-hidden':'true'}):icon('word_chevron',20)),()=>pick(id),
     'choice '+(study&&selected===id?'active':''),study?{role:'radio','aria-checked':String(selected===id)}:{});
   }
 }
@@ -60,7 +61,7 @@ export async function renderStudy(app,{autofocus=false}={}) {
   if(current(session)===undefined)return [top,panel(title(total?'All characters completed!':'No characters remaining'),
     muted(total?'You’ve practiced all '+total+' characters.':'Choose a group to study again.'),
     total?button('Start Again',()=>start(app),'primary'):null,button('Choose group',()=>{app.completed=null;app.render();},'text'))];
-  const word=session.group===MY_GROUP?app.state.words.find(w=>w.id===current(session)):await app.rpc('entry',current(session));
+  const word=session.group===MY_GROUP?app.state.words.find(w=>w.id===current(session)):await app.rpc('entry',current(session),session.group);
   if(!word)return [top,panel(muted('This word is unavailable.'),button('End session',end))];
   const revealed=result(session),hanzi=el('div',{class:'hanzi',lang:'zh'},showHanzi(app,word,{reveal:Boolean(revealed)}));
   const card=el('div',{class:'panel flashcard'},muted('CHINESE → PINYIN'),hanzi,!revealed?muted('Enter the Pinyin'):null);
@@ -125,7 +126,8 @@ async function start(app){
     app.completed=null;
     await app.update(s=>{s.session=makeSession(group,ids);},false);
     app.render(false,{autofocus:true});
-  }finally{app.starting=false;}
+  }catch(error){app.notify(error.message+' Select Start Study to retry.');}
+  finally{app.starting=false;}
 }
 export function keyboard(app,input){
   const block=el('div',{class:'keyboard','aria-label':'Custom Pinyin Keyboard'});
@@ -149,7 +151,7 @@ export function keyboard(app,input){
     document.body.append(popup);
   }
   function key(label,value=label,{back=false,action,style=''}={}){
-    const node=button(label,()=>{},style,{'aria-label':back?'Backspace':label});
+    const node=button(back?icon('keyboard_backspace',22):label==='Hide keyboard'?icon('keyboard_hide',22):label,()=>{},style,{'aria-label':back?'Backspace':label});
     let held=false,selected=-1,timer,repeat,active=false;
     const clear=()=>{clearTimeout(timer);clearInterval(repeat);active=false;};
     node.addEventListener('pointerdown',event=>{
@@ -187,7 +189,7 @@ export function keyboard(app,input){
   }
   for(const row of ['qwertyuiop','asdfghjkl','üzxcvbnm'])block.append(el('div',{class:'keys'},[...row].map(c=>key(c)),
     row[0]==='ü'?key('⌫','',{back:true}):null));
-  block.append(el('div',{class:'keys'},key('⌄','',{action:()=>{
+  block.append(el('div',{class:'keys'},key('Hide keyboard','',{action:()=>{
     app.showKeyboard=false;app.renderFooter();
   }}),key('Space',' ',{style:'space'}),key("'")));
   return block;

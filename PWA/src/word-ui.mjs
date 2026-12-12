@@ -1,5 +1,6 @@
 import {el,button,panel,title,muted,dialog,confirmAction,formatSpans} from './dom.mjs';
 import {hanKey,pinyinKey,numberedPinyin,typedPinyin,meanings,hanziSpans,pinyinSpans,tones} from './logic.mjs';
+import {icon} from './icons.mjs';
 import {identify,saveWord,copyWord,deleteWord} from './storage.mjs';
 import {hanCharacters,characters,partsFor,strokes} from './graphics.mjs';
 const joinReadings=word=>word.readings.map(r=>r.pinyin).join(' / ');
@@ -27,7 +28,7 @@ export function wordRow(app,word,onOpen){
     el('div',{class:'hanzi',lang:'zh'},showHanzi(app,word,{size:short(word.chinese)})),
     el('div',{class:'short'},el('div',{class:'pinyin'},showPinyin(app,pinyin)),
       el('div',{},english.length>60?english.slice(0,59).replace(/[ ;,]+$/u,'')+'…':english)),
-    el('span',{class:'chevron','aria-hidden':'true'},'›'),
+    icon('word_chevron',20,'chevron'),
   ],onOpen,'word-row');
 }
 function linkedDefinition(app,text,links=[]){
@@ -126,19 +127,19 @@ export function breakdownPanels(app,word,compact){
         }));
       if(!compact&&entry.etymology){
         const {hint,semantic,phonetic}=entry.etymology;
-        if(hint||semantic||phonetic)info.append(el('h3',{},'Etymology'),muted([hint,semantic&&'Meaning component · '+semantic,
+        if(hint||semantic||phonetic)info.append(el('h3',{class:'row'},icon('license_book',18),'Etymology'),muted([hint,semantic&&'Meaning component · '+semantic,
           phonetic&&'Sound component · '+phonetic].filter(Boolean).join(' · ')));
       }
       const note=compact&&mnemonics.characters[ch]?muted(mnemonics.characters[ch]):null;
       cards.push(compact?panel(picture,info,note):el('details',{open:index===0,class:'panel'},
         el('summary',{},el('strong',{lang:'zh'},ch),entry.pinyin?.[0]??'',muted(first(entry.definition)),
-          entry.matches?.length?muted(entry.matches.length+' strokes'):null),picture,info,note));
+          entry.matches?.length?muted(entry.matches.length+' strokes'):null,icon('word_chevron',18,'summary-chevron')),picture,info,note));
     }
     const hints=compact?[]:[...new Set(chars)].flatMap(ch=>mnemonics.characters[ch]?[muted(ch+' · '+mnemonics.characters[ch])]:[]);
     if(mnemonics.words[word.chinese])hints.unshift(muted(mnemonics.words[word.chinese]));
-    if(cards.length)container.append(title(compact?'Mnemonic':'Character Breakdown'),el('div',{class:compact?'breakdown-grid':''},cards));
-    if(hints.length)container.append(panel(title('Mnemonic'),hints));
-  }).catch(error=>{container.replaceChildren(muted(error.message));});
+    if(cards.length)container.append(el('h2',{class:'row'},icon(compact?'mnemonic':'layers',20,'accent'),compact?'Mnemonic':'Character Breakdown'),el('div',{class:compact?'breakdown-grid':''},cards));
+    if(hints.length)container.append(panel(el('h2',{class:'row'},icon('mnemonic',20,'accent'),'Mnemonic'),hints));
+  }).catch(error=>{container.replaceChildren(muted(error.message),button('Retry',()=>container.replaceWith(breakdownPanels(app,word,compact))));});
   return container;
 }
 export function strokePanel(app,text){
@@ -153,7 +154,7 @@ export function strokePanel(app,text){
     for(const [i,button] of [...selector.children].entries())button.setAttribute('aria-pressed',String(i===index));
     area.replaceChildren(muted('Opening stroke order…'));
     let glyph;
-    try{glyph=await strokes(chars[index]);}catch(error){if(run===generation)area.replaceChildren(muted(error.message));return;}
+    try{glyph=await strokes(chars[index]);}catch(error){if(run===generation)area.replaceChildren(muted(error.message),button('Retry',()=>show(index)));return;}
     if(run!==generation)return;
     if(!glyph){area.replaceChildren(muted('Stroke order unavailable'));return;}
     const drawing=svg('svg',{viewBox:'0 0 1024 1024',class:'glyph',role:'img','aria-label':'Stroke diagram for '+chars[index]});
@@ -184,7 +185,9 @@ export function strokePanel(app,text){
         trace.setAttribute('stroke-dashoffset',1-fraction);
       });
       const step=count+(fraction>0?1:0);
-      position.textContent='Stroke '+step+' / '+total;slider.value=step;play.textContent=playing?'Pause':'Play';
+      position.textContent='Stroke '+step+' / '+total;slider.value=step;
+      play.setAttribute('aria-label',playing?'Pause':'Play');
+      play.replaceChildren(icon(playing?'stroke_pause':'stroke_play'));
     }
     function seek(n){playing=false;manual=true;count=Math.max(0,Math.min(n,total));fraction=0;cancelAnimationFrame(frame);draw();}
     function tick(time){
@@ -202,11 +205,11 @@ export function strokePanel(app,text){
       if(replay||count===total){count=0;fraction=0;}
       playing=true;manual=false;previous=0;cancelAnimationFrame(frame);frame=requestAnimationFrame(tick);draw();
     }
-    const play=button('Play',()=>{if(playing){playing=false;cancelAnimationFrame(frame);draw();}else start();});
+    const play=button(icon('stroke_play'),()=>{if(playing){playing=false;cancelAnimationFrame(frame);draw();}else start();},'icon',{'aria-label':'Play'});
     slider.addEventListener('input',()=>seek(Number(slider.value)));
     area.replaceChildren(drawing,position,slider,el('div',{class:'row'},
-      button('‹',()=>seek(count-1),'icon',{'aria-label':'Previous stroke'}),play,
-      button('›',()=>seek(count+1),'icon',{'aria-label':'Next stroke'}),button('Replay',()=>start(true),'text'),speed));
+      button(icon('stroke_previous'),()=>seek(count-1),'icon',{'aria-label':'Previous stroke'}),play,
+      button(icon('stroke_next'),()=>seek(count+1),'icon',{'aria-label':'Next stroke'}),button(icon('stroke_replay'),()=>start(true),'icon',{'aria-label':'Replay'}),speed));
     draw();
   }
   for(const [index,ch] of chars.entries())selector.append(button(ch,()=>show(index),'text',{lang:'zh','aria-label':'Select '+ch+', character '+(index+1)+' of '+chars.length}));
@@ -216,8 +219,8 @@ export function strokePanel(app,text){
 export function personalMnemonic(app,word){
   const existing=app.personal(word);
   const block=el('div');
-  if(existing?.note)block.append(panel(el('div',{class:'row'},el('h2',{class:'grow'},'Personal mnemonic'),
-    button('✎',edit,'icon',{'aria-label':'Edit mnemonic'})),el('p',{class:'note'},existing.note)));
+  if(existing?.note)block.append(panel(el('div',{class:'row'},el('h2',{class:'row grow'},icon('notebook',20,'accent'),'Personal mnemonic'),
+    button(icon('word_edit',20),edit,'icon',{'aria-label':'Edit mnemonic'})),el('p',{class:'note'},existing.note)));
   else block.append(button('+ Add mnemonic',edit));
   function edit(){
     const textarea=el('textarea',{rows:4,placeholder:'Write your own mnemonic…',value:existing?.note??''});
@@ -286,7 +289,8 @@ export function wordEditor(app,word){
     },'text'):null,button('Cancel',()=>modal.close(),'text'),
     button(word?'Save':'Add',async()=>{
       try{
-        const dictionary=await app.rpc('entry',hanKey(chinese.value));
+        const key=hanKey(chinese.value);
+        const dictionary=app.knownKeys.get(key)??(word?.key===key&&word.dictionaryKey?word:undefined);
         const values={id:word?.id,chinese:chinese.value.trim(),dictionary,readings:fields.map(({pinyin,english})=>({
           pinyin:numberedPinyin(pinyin.value),definitions:meanings(english.value)}))};
         const duplicate=app.state.words.find(entry=>entry.key===hanKey(values.chinese)&&entry.id!==values.id);

@@ -15,15 +15,14 @@ const oldRelease=JSON.parse(source.slice('const RELEASE='.length,split-1));
 const extra='data/update-probe.txt';
 const probe=Buffer.from('Verified resource in the new release');
 const upgraded={...oldRelease,version:oldRelease.version+'-update',resources:[...oldRelease.resources,
-  {path:extra,stage:'Application files',bytes:probe.length,sha:createHash('sha256').update(probe).digest('hex')}]};
+  {path:extra,stage:'Application files',shell:true,bytes:probe.length,sha:createHash('sha256').update(probe).digest('hex')}]};
 const replacement='const RELEASE='+JSON.stringify(upgraded)+';\n'+source.slice(split+1);
 const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css',
   '.json':'application/json','.webmanifest':'application/manifest+json','.wasm':'application/wasm','.png':'image/png'};
-let version=1, interrupted=true, missingInitial=true, interruptedRequests=0, reread=0;
-const unavailable='icons/maskable-512.png';
+let version=1, interrupted=true, interruptedRequests=0, reread=0;
 const host=createServer(async(req,res)=>{
   const relative=new URL(req.url,'http://127.0.0.1').pathname.slice(base.length)||'index.html';
-  if(relative===unavailable&&missingInitial || relative===extra&&interrupted){
+  if(relative===extra&&interrupted){
     interruptedRequests++;res.writeHead(503);res.end('Temporary outage');return;
   }
   if(relative==='sw.js'){
@@ -31,7 +30,7 @@ const host=createServer(async(req,res)=>{
     res.end(version===1?source:replacement);return;
   }
   if(relative===extra){res.writeHead(200);res.end(probe);return;}
-  if(relative==='data/lexicon/index.sqlite')reread++;
+  if(relative==='data/lexicon/index.sqlite.gz')reread++;
   const file=resolve(root,relative);
   if(!file.startsWith(root+sep)||!await stat(file).then(s=>s.isFile(),()=>false)){res.writeHead(404);res.end();return;}
   res.writeHead(200,{'Content-Type':types[extname(file)]??'application/octet-stream','Cache-Control':'no-cache'});
@@ -44,15 +43,11 @@ try{
   const page=await browser.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true});
   const button=name=>page.getByRole('button',{name,exact:true});
   await page.goto(url);
-  await button('Retry failed downloads').waitFor({timeout:180000});
-  assert.equal(interruptedRequests,1);
-  assert.equal(reread,1);
-  await page.waitForFunction(async()=>!(await navigator.serviceWorker.getRegistration())?.installing);
-  missingInitial=false;
-  await button('Retry failed downloads').click();
-  await page.getByRole('heading',{name:'Study',exact:true}).waitFor();
-  assert.equal(reread,1,'Retry reused the verified dictionary');
+  await button('Dismiss').click();
   await button('Settings').click();
+  await button('Download offline resources').click();
+  await page.getByText('Ready for offline use',{exact:false}).waitFor({timeout:180000});
+  assert.equal(reread,1);
   await button('Light').click();
   await button('Back').click();
   await page.getByRole('button',{name:/HSK Vocabulary/}).click();
@@ -65,9 +60,9 @@ try{
   version=2;
   await button('Check for updates').click();
   await page.getByText('The update could not be prepared',{exact:false}).waitFor();
-  assert.equal(interruptedRequests,2);
+  assert.equal(interruptedRequests,1);
   assert.equal(await button('Apply prepared update').count(),0);
-  await page.getByText(oldRelease.version+' ·',{exact:false}).waitFor();
+  await page.getByText(oldRelease.version,{exact:false}).waitFor();
   assert.equal(reread,1);
   interrupted=false;
   await button('Check for updates').click();
@@ -80,11 +75,13 @@ try{
   await button('End session').click();
   await button('Settings').click();
   await button('Apply prepared update').click();
-  await page.getByText(upgraded.version+' ·',{exact:false}).waitFor();
+  await page.getByText('Available to download',{exact:true}).waitFor();
+  await button('Download offline resources').click();
+  await page.getByText(upgraded.version,{exact:false}).waitFor({timeout:180000});
   assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
   await page.waitForFunction(async oldVersion=>(await caches.keys()).every(key=>!key.endsWith(oldVersion)),oldRelease.version);
   assert.equal(reread,1);
-  console.log('PASS: interrupted initial install reused verified files, failed update kept old version, retry staged the new version, active Study prevented reload, activation preserved settings and retired the old cache.');
+  console.log('PASS: failed shell update kept old version, retry staged the new version, active Study prevented reload, activation preserved settings and completeness reused the old resources.');
 }finally{
   await browser.close();
   host.close();

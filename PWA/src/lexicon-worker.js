@@ -1,20 +1,32 @@
-let database;
-let logic;
-const db = async () => {
-  if (!database) {
-    database = (async () => {
-      importScripts('./vendor/sql-wasm.js');
-      logic = await import('./logic.mjs');
-      const [engine, file] = await Promise.all([
-        self.initSqlJs({locateFile: name => './vendor/' + name}),
-        fetch('./data/lexicon/index.sqlite'),
-      ]);
-      if (!file.ok) throw Error('The offline dictionary file is unavailable.');
-      return new engine.Database(new Uint8Array(await file.arrayBuffer()));
-    })().catch(error => { database = undefined; throw error; });
+const dictionaries=new Map();
+let engine,logic;
+const unavailable=()=>Error('Dictionary data is unavailable. Try again when the host is reachable.');
+async function gzip(path){
+  const response=await fetch(path);
+  if(!response.ok)throw unavailable();
+  return new Response(response.body.pipeThrough(new DecompressionStream('gzip')));
+}
+function db(group){
+  const key=group||'all';
+  if(dictionaries.has(key))return dictionaries.get(key);
+  if(!engine){
+    if(!self.initSqlJs)importScripts('./vendor/sql-wasm.js');
+    engine=Promise.all([self.initSqlJs({locateFile:name=>'./vendor/'+name}),import('./logic.mjs')])
+      .then(([sql,rules])=>{logic=rules;return sql;}).catch(error=>{engine=undefined;throw error;});
   }
-  return database;
-};
+  const task=(async()=>{
+    const sql=await engine;
+    if(group){
+      try{return new sql.Database(new Uint8Array(await (await gzip('./data/lexicon/groups/'+encodeURIComponent(group)+'.sqlite.gz')).arrayBuffer()));}
+      catch{return db(null);}
+    }
+    const legacy=await fetch('./__legacy__/data/lexicon/index.sqlite').catch(()=>null);
+    const file=legacy?.ok?legacy:await gzip('./data/lexicon/index.sqlite.gz');
+    return new sql.Database(new Uint8Array(await file.arrayBuffer()));
+  })().catch(error=>{dictionaries.delete(key);throw error;});
+  dictionaries.set(key,task);
+  return task;
+}
 function rows(database, sql, args=[]) {
   const stmt=database.prepare(sql,args);
   try {
@@ -66,22 +78,22 @@ async function details(id){
 }
 self.onmessage=async({data:{request, method,args}})=>{
   try {
-    const dbx=await db();
     let value;
     if(method==='search'){
       const [group,text]=args;
-      const matched=browse(dbx,group,text.trim().normalize('NFC'));
-      ids.set(request,matched);if(ids.size>8)ids.delete(ids.keys().next().value);
+      const matched=browse(await db(group),group,text.trim().normalize('NFC'));
+      ids.set(request,{matched,group});if(ids.size>8)ids.delete(ids.keys().next().value);
       value={handle:request,total:matched.length};
     }else if(method==='page'){
       const [handle,offset,limit]=args;
-      const list=ids.get(handle)?.slice(offset,offset+limit)??[];
-      const lookup=list.length?rows(dbx,'SELECT id,key,chinese,pinyin,english FROM word WHERE id IN ('+list.map(()=>'?').join(',')+')',list):[];
+      const match=ids.get(handle);
+      const list=match?.matched.slice(offset,offset+limit)??[];
+      const lookup=list.length?rows(await db(match.group),'SELECT id,key,chinese,pinyin,english FROM word WHERE id IN ('+list.map(()=>'?').join(',')+')',list):[];
       const byId=new Map(lookup.map(row=>[row.id,row]));
       value=list.map(id=>byId.get(id)).filter(Boolean);
     }else if(method==='entry'){
-      const [id]=args;
-      const row=rows(dbx,typeof id==='number'?'SELECT id,key,chinese FROM word WHERE id=?':'SELECT id,key,chinese FROM word WHERE key=?',[id])[0];
+      const [id,group]=args;
+      const row=rows(await db(group),typeof id==='number'?'SELECT id,key,chinese FROM word WHERE id=?':'SELECT id,key,chinese FROM word WHERE key=?',[id])[0];
       if(row){
         const payload=await details(row.id);
         value={...payload,id:row.id,key:row.key,chinese:row.chinese,source:'dictionary',
@@ -89,10 +101,10 @@ self.onmessage=async({data:{request, method,args}})=>{
       }
     }else if(method==='keys'){
       const [keys]=args;
-      const matches=keys.length?rows(dbx,'SELECT key,id FROM word WHERE key IN ('+keys.map(()=>'?').join(',')+')',keys):[];
+      const matches=keys.length?rows(await db(null),'SELECT key,id FROM word WHERE key IN ('+keys.map(()=>'?').join(',')+')',keys):[];
       value=matches.map(row=>[row.key,row.id]);
     }else if(method==='queue'){
-      value=browse(dbx,args[0],'');
+      value=browse(await db(args[0]),args[0],'');
     }else throw Error('Unknown dictionary request');
     self.postMessage({request,value});
   }catch(error){self.postMessage({request,error:error.message});}

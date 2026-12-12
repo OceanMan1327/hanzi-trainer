@@ -3,8 +3,10 @@ import {openStore,copyWord,importRows} from './storage.mjs';
 import {hanKey,pinyinKey,stripTones,typedPinyin,parseCSV,exportCSV} from './logic.mjs';
 import {wordRow,wordDetails,wordEditor,breakdownPanels} from './word-ui.mjs';
 import {groupList,renderStudy,keyboard} from './study-ui.mjs';
-import {renderSettings,licenseList,licenseDetails,bytes} from './settings-ui.mjs';
-import {startOffline,repair,requestStorage} from './offline.mjs';
+import {renderSettings,licenseList,licenseDetails} from './settings-ui.mjs';
+import {startOffline,waitForController} from './offline.mjs';
+import groups from '../data/lexicon/groups.json';
+import {icon} from './icons.mjs';
 const main=document.querySelector('main'), header=document.querySelector('header'), bottom=document.querySelector('footer');
 const toast=document.querySelector('#toast');
 const tabs=[['study','学','Study'],['my-words','词','My Words'],['dictionary','典','Dictionary']];
@@ -12,7 +14,7 @@ const route=()=>(location.hash.slice(1)||'study').split('/').map(decodeURICompon
 let database,worker,loaded=false,refreshing=false,generation=0,request=0,toastTimer,studyStart=0;
 const waiting=new Map(), queries=new Map(), scroll=new Map();
 const app={
-  state:null, groups:null, completed:null, studyExpanded:null, wordsExpanded:new Set(),
+  state:null, groups, knownKeys:new Map(), completed:null, studyExpanded:null, wordsExpanded:new Set(),
   showKeyboard:false, keyboardInput:null, afterRender:null, updateAvailable:false,
   go(path){
     if(location.hash==='#'+path){this.render();return;}
@@ -25,9 +27,10 @@ const app={
     if(history.state?.back)history.back();else this.go('study');
   },
   personal(word){return this.state.words.find(w=>w.key===word.key);},
-  openWord(kind,id){this.go('word/'+kind+'/'+encodeURIComponent(id));},
+  openWord(kind,id,group){this.go('word/'+kind+'/'+encodeURIComponent(id)+(group?'/'+encodeURIComponent(group):''));},
   openComponent(ch){if(!this.componentPath?.has(ch))this.go('component/'+encodeURIComponent(ch));},
-  rpc(method,...args){
+  async rpc(method,...args){
+    await waitForController();
     worker??=makeWorker();
     return new Promise((resolve,reject)=>{
       const id=++request;
@@ -55,15 +58,23 @@ const app={
       button([el('strong',{'aria-hidden':'true'},glyph),label],()=>this.go(id),'',{'aria-current':current===id?'page':undefined})));
     const keeb=page==='study'&&this.showKeyboard&&this.keyboardInput?.isConnected?
       keyboard(this,this.keyboardInput):null;
-    bottom.replaceChildren(nav,keeb);
+    bottom.replaceChildren(...(keeb?[nav,keeb]:[nav]));
   },
   async render(keepScroll=false,options={}){
     if(!loaded)return;
     const token=++generation, oldScroll=main.scrollTop;
-    const [page,kind,wordId]=route();
+    const [page,kind,wordId,wordGroup]=route();
     this.afterRender=null;
     this.keyboardInput=null;
     let heading=tabs.find(([name])=>name===page)?.[2]??'Study',back=false,action,nodes;
+    const setHeader=()=>{
+      const gear=button(icon('settings',19),()=>this.go('settings'),'icon gear',{'aria-label':'Settings'});
+      header.replaceChildren(...[
+        back?button(icon('word_back'),()=>this.back(),'icon back',{'aria-label':'Back'}):null,
+        el('h1',{},heading),action??(!back?gear:null),
+      ].filter(Boolean));
+    };
+    this.renderFooter();
     try{
       if(page==='dictionary'){heading='Dictionary';nodes=browseList(this,null);}
       else if(page==='my-words'){
@@ -74,17 +85,17 @@ const app={
         const group=this.groups.groups.find(g=>g.id===kind);
         if(kind==='my_group'){
           heading='My Group';
-          action=button('⋮',()=>myGroupActions(this),'icon',{'aria-label':'My Group actions'});
+          action=button(icon('more'),()=>myGroupActions(this),'icon',{'aria-label':'My Group actions'});
           nodes=personalList(this);
         }else{heading=group?.name??'Word group';nodes=browseList(this,group);}
       }else if(page==='word'){
-        back=true;heading='Word details';
+        back=true;heading='Word details';setHeader();
         const word=kind==='personal'?this.state.words.find(w=>w.id===wordId):
-          await this.rpc('entry',Number.isSafeInteger(Number(wordId))?Number(wordId):wordId);
+          await this.rpc('entry',Number.isSafeInteger(Number(wordId))?Number(wordId):wordId,wordGroup);
         if(!word)nodes=panel(muted('Couldn’t open this dictionary entry.'));
         else{
-          action=kind==='personal'?button('✎',()=>wordEditor(this,word),'icon',{'aria-label':'Edit word'}):
-            button(this.personal(word)?'✓':'♡',async()=>{await this.update(s=>copyWord(s,word),false);this.render(true);},
+          action=kind==='personal'?button(icon('word_edit'),()=>wordEditor(this,word),'icon',{'aria-label':'Edit word'}):
+            button(icon(this.personal(word)?'bookmark_added':'bookmark_add'),async()=>{await this.update(s=>copyWord(s,word),false);this.render(true);},
               'icon',{'aria-label':this.personal(word)?'Added to My Group':'Add to My Group'});
           this.componentPath=new Set([...word.chinese]);
           nodes=wordDetails(this,word);
@@ -93,32 +104,37 @@ const app={
         back=true;heading=kind;
         this.componentPath??=new Set();this.componentPath.add(kind);
         nodes=breakdownPanels(this,{chinese:kind},false);
-      }else if(page==='settings'){heading='Settings';back=true;nodes=renderSettings(this);}
+      }else if(page==='settings'){
+        heading='Settings';back=true;nodes=renderSettings(this);
+        if(kind==='offline')this.afterRender=()=>document.getElementById('offline-resources')?.scrollIntoView();
+      }
       else if(page==='licenses'){heading='Licenses & Attribution';back=true;nodes=licenseList(this);}
-      else if(page==='license'){heading='Licenses & Attribution';back=true;nodes=await licenseDetails(kind);}
-      else{heading='Study';nodes=await renderStudy(this,options);}
+      else if(page==='license'){heading='Licenses & Attribution';back=true;setHeader();nodes=await licenseDetails(kind);}
+      else{heading='Study';setHeader();nodes=await renderStudy(this,options);}
       if(token!==generation)return;
-      action??=!back?button('⚙',()=>this.go('settings'),'icon gear',{'aria-label':'Settings'}):null;
-      header.replaceChildren(...[
-        back?button('‹',()=>this.back(),'icon back',{'aria-label':'Back'}):null,
-        el('h1',{},heading),action,
-      ].filter(Boolean));
+      setHeader();
       main.onscroll=null; main.replaceChildren(...[nodes].flat().filter(Boolean));
       main.scrollTop=keepScroll?oldScroll:scroll.get(location.hash)??0;
       this.renderFooter();
       this.afterRender?.();
       if(options.feedback)document.getElementById('study-feedback')?.scrollIntoView({block:'nearest'});
-    }catch(error){if(token===generation)main.replaceChildren(panel(title('Couldn’t open this screen'),muted(error.message)));}
+    }catch(error){if(token===generation){setHeader();main.replaceChildren(panel(title('Couldn’t open this screen'),muted(error.message),button('Retry',()=>this.render())));}}
   },
 };
+function resetWorker(){worker=undefined;}
 function makeWorker(){
   const worker=new Worker('./lexicon-worker.js');
   worker.onmessage=({data:{request,value,error}})=>{
     const task=waiting.get(request);
     if(!task)return;
-    waiting.delete(request);error?task.reject(Error(error)):task.resolve(value);
+    waiting.delete(request);
+    if(error){task.reject(Error(error));return;}
+    if(value?.source==='dictionary')app.knownKeys.set(value.key,value);
+    task.resolve(value);
   };
   worker.onerror=({message})=>{
+    worker.terminate();
+    resetWorker();
     waiting.forEach(task=>task.reject(Error(message||'Dictionary worker unavailable.')));
     waiting.clear();
   };
@@ -138,6 +154,7 @@ else history.replaceState({trainer:true,back:history.state?.back??false},'');
 const viewport=()=>{
   const h=window.visualViewport?.height;
   if(h)document.documentElement.style.setProperty('--viewport',h+'px');
+  document.documentElement.classList.toggle('system-keyboard',Boolean(h&&innerHeight-h>100));
 };
 window.visualViewport?.addEventListener('resize',viewport);viewport();
 function searchable(queryKey,initialTotal,onInput){
@@ -150,8 +167,8 @@ function searchable(queryKey,initialTotal,onInput){
   }
   input.addEventListener('input',event=>{if(!event.isComposing)search();});
   input.addEventListener('compositionend',search);
-  const clear=button('×',()=>{input.value='';search();input.focus();},'icon clear',{'aria-label':'Clear search'});
-  return {input,counter,element:el('div',{class:'search-wrap'},input,clear,counter)};
+  const clear=button(icon('clear_search'),()=>{input.value='';search();input.focus();},'icon clear',{'aria-label':'Clear search'});
+  return {input,counter,element:el('div',{class:'search-wrap'},icon('search',21,'search-icon'),input,clear,counter)};
 }
 function browseList(app,group){
   const id=group?.id??'all',total=group?.count??121792;
@@ -169,9 +186,9 @@ function browseList(app,group){
       if(!windowList.isConnected||active!==handle||first!==last)return;
       const before=el('div',{style:'height:'+(first*rowHeight)+'px'});
       const after=el('div',{style:'height:'+Math.max(0,(totalRows-first-rows.length)*rowHeight)+'px'});
-      windowList.replaceChildren(before,...rows.map(word=>wordRow(app,{...word,source:'dictionary'},()=>app.openWord('dictionary',word.id))),after);
+      windowList.replaceChildren(before,...rows.map(word=>wordRow(app,{...word,source:'dictionary'},()=>app.openWord('dictionary',word.id,group?.id))),after);
       if(!totalRows)windowList.replaceChildren(el('div',{class:'empty'},title('No results found')));
-    }).catch(error=>{windowList.replaceChildren(muted(error.message));});
+    }).catch(error=>{windowList.replaceChildren(muted(error.message),button('Retry',()=>query(search.input.value,search.counter)));});
   };
   function query(text,counter){
     clearTimeout(timer);
@@ -183,11 +200,10 @@ function browseList(app,group){
         active=match.handle;totalRows=match.total;last=-1;
         counter.textContent=totalRows+' of '+total+' characters';
         viewportRows();
-      }catch(error){if(sequence===epoch)windowList.replaceChildren(muted(error.message));}
+      }catch(error){if(sequence===epoch)windowList.replaceChildren(muted(error.message),button('Retry',()=>query(search.input.value,search.counter)));}
     },text?100:0);
   }
   const search=searchable(id,total,query);
-  windowList.append(muted('Opening dictionary…'));
   requestAnimationFrame(()=>{
     if(!windowList.isConnected)return;
     query(search.input.value,search.counter);
@@ -224,7 +240,7 @@ function myGroupActions(app){
         const keys=[...new Set(entries.map(entry=>hanKey(entry.chinese)))];
         for(let i=0;i<keys.length;i+=64){
           const batch=keys.slice(i,i+64);
-          const found=await app.rpc('keys',batch);
+          const found=await app.rpc('keys',batch).catch(()=>[]);
           for(const [key] of found)dictionaries.set(key,{key});
         }
         let summary;
@@ -254,9 +270,7 @@ async function run(){
   try{
     database=await openStore();
     app.state=await database.load();
-    const response=await fetch('./data/lexicon/groups.json');
-    if(!response.ok)throw Error('Preset groups are unavailable.');
-    app.groups=await response.json();
+
     if(app.state.settings.group!=='my_group'&&!app.groups.groups.some(g=>g.id===app.state.settings.group))
       app.state=await database.update(s=>{s.settings.group='my_group';});
     document.documentElement.dataset.theme=app.state.settings.theme;
@@ -270,33 +284,28 @@ async function run(){
   }catch(error){main.replaceChildren(panel(title('Couldn’t open Hanzi Trainer'),muted(error.message),button('Retry',run)));}
   finally{refreshing=false;}
 }
-function offlineScreen(status={}){
-  const loaded=Number(status.loaded??0),total=Number(status.total??0);
-  const percent=total?Math.round(100*loaded/total):0;
-  header.replaceChildren(el('h1',{},'Hanzi Trainer'));
-  main.replaceChildren(panel(title('Prepare for offline use'),
-    muted('Download the complete dictionary, strokes and reference data once.'),
-    el('p',{class:'offline-progress'},status.stage??'Application files'),
-    el('progress',{value:loaded,max:total||1,'aria-label':'Offline download progress'}),
-    muted(bytes(loaded)+' / '+bytes(total)+' · '+percent+'%'),
-    status.failed?.length?el('p',{class:'danger'},status.failed.slice(0,4).join(', ')):null,
-    status.type==='not-ready'?button('Retry failed downloads',async()=>{
-      requestStorage();
-      try{await repair();}catch(error){app.notify(error.message);}
-    }):null));
-}
-offlineScreen();
+const startup=run();
 startOffline(data=>{
-  if(data.type==='update'){app.updateAvailable=true;if(loaded&&route()[0]==='settings')app.render(true);return;}
-  if(data.type==='update-failed'){
+  if(data.type==='update'){app.updateAvailable=true;if(loaded&&route()[0]==='settings')app.render(true);}
+  if(data.type==='update-failed'&&loaded){
     app.updateAvailable=false;
-    if(loaded)app.notify('The update could not be prepared. You can keep using this version.');
-    return;
+    app.notify('The update could not be prepared. You can keep using this version.');
   }
-  if(data.type==='ready'||data.ready){
-    navigator.serviceWorker.ready.then(async()=>{await run();});
-    return;
-  }
-  if(!loaded)offlineScreen(data);
-}).catch(error=>offlineScreen({type:'not-ready',failed:[error.message]}));
+}).then(async status=>{
+  await startup;
+  if(!app.state||!status||app.state.settings.offlineTipShown)return;
+  let show=false;
+  await app.update(state=>{
+    show=!state.settings.offlineTipShown&&!status.ready&&!status.previousReady;
+    state.settings.offlineTipShown=true;
+  },false);
+  if(!show)return;
+  const recommendation=el('aside',{class:'offline-tip','aria-label':'Offline resources'},
+    title('Offline resources'),
+    muted('For the best experience, we recommend downloading offline resources in Settings. This allows you to use Hanzi Trainer without an internet connection.'),
+    el('div',{class:'row'},
+      button('Open Settings',()=>{recommendation.remove();app.go('settings/offline');},'text'),
+      button('Dismiss',()=>recommendation.remove(),'text')));
+  document.body.append(recommendation);
+}).catch(()=>{});
 

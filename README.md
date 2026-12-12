@@ -21,15 +21,15 @@ Open [the local app](http://127.0.0.1:4173/). To rehearse a project site, set `P
 
 ## Install on a phone
 
-Open the app on its HTTPS host while that host is reachable. Keep it open until Settings → Offline resources reports **Ready for offline use**. On Android Chrome, use the browser’s Install app option or Settings → Install. On iPhone, open the site in Safari and select Share → Add to Home Screen. Open the installed app on the working connection once and confirm that it reports offline readiness.
+Open the app on its HTTPS host. You can use Study, My Words and Dictionary as soon as the interface opens. The app downloads and verifies resources when you first use them. On Android Chrome, use the browser’s Install app option or Settings → Install. On iPhone, open the site in Safari and select Share → Add to Home Screen.
 
-The initial offline bundle is approximately **49.5 MB** before transport compression. It contains both the word previews and full entry details. Personal data is stored per browser and site. Use Settings → Backup & Restore before moving to another browser or host.
+For full offline use, open **Settings → Offline resources → Download offline resources**. The complete package is about **39.5 MB**, with credit for already cached resources. You can use the app while it downloads or pause, cancel and resume. Once Settings reports **Ready for offline use**, every bundled group, entry and stroke is available without the host. Personal data is stored per browser and site. Use Settings → Backup & Restore before moving to another browser or host.
 
 ## Backups and updates
 
 My Group uses the Android `Chinese,Pinyin,English` CSV format with one line per pronunciation. The PWA’s full JSON backup uses `format: "hanzi-trainer-backup"` and schema version 1. It includes vocabulary, translations, pronunciations, personal mnemonics, preferred pronunciations, settings and the active session. Restore validates the file before replacing data in a single transaction. Built-in resources are covered by the offline bundle.
 
-Settings → Updates checks for a newer verified bundle. Apply a prepared update after finishing the current Study session or closing the editor. Repairs and updates use Cache Storage. Personal data uses IndexedDB separately.
+Settings → Updates checks for a new app version. A verified shell is staged before activation and compatible cached data can be reused. Apply a prepared update after finishing the current Study session or closing the editor. Resource downloads use Cache Storage. Personal data uses IndexedDB separately.
 
 ## Deployment
 

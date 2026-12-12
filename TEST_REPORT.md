@@ -1,30 +1,52 @@
-# Test report
+# Hanzi Trainer PWA test report
 
-Verified on 2026-12-12 with Node.js 24.22.3, Vite 8.4.2, Playwright Core 1.55.0 and headless Chrome on Windows. The Chromium tests used a 393 × 852 mobile viewport and local HTTP, which Chromium treats as a secure context on loopback.
+## Hybrid online/offline patch
+
+Production release `de5169e5626a8c09` contains 234 verified resources totaling 39,461,294 bytes (37.63 MiB). The full dictionary still contains 121,792 entries. Packaging validates the membership count for all 40 preset groups and byte-level validation confirmed all 9,574 stroke blocks across the 38 generated geometry packs. The expanded Dictionary index matched the source SQLite file byte for byte.
+
+Verified with Node 24, Vite 8.4.2 and headless Chrome with a touch-enabled 393 × 852 mobile viewport. The production files were served under `/hanzi-trainer/`.
 
 | Check | Result |
 | --- | --- |
-| Android independent copy | Gradle 8.11.1, JDK 17 and compile SDK 36. `:app:testDebugUnitTest :app:assembleDebug` passed. All 40 JVM tests passed and `Android/app/build/outputs/apk/debug/app-debug.apk` was produced locally. |
-| Web logic | All four Node test cases passed. Covered numeric tone input, tone-sensitive Pinyin grading, alternative translations, automatic and preferred Hanzi colors, Study transitions, CSV merging and versioned backup validation. |
-| Dictionary and strokes | Verified 121,792 SQLite word previews and 121,792 gzip detail records, 40 groups with 24,141 memberships, and 9,574 locally indexed stroke diagrams. The detail scan checked the shapes of classifier and definition links. |
-| Production build | Built version `7b854926fcccdddb`. The offline manifest lists 157 verified files totaling 49,457,864 bytes (47.17 MiB). |
-| Mobile browser smoke test | Passed under `/hanzi-trainer/`. Verified relative manifest scope and icons, initial download and SHA-256 integrity, Chinese/Pinyin/English lookup, a new stroke diagram, stroke playback and stepping, Character Breakdown, add to My Group, mnemonic save, persisted preferred reading, light/dark state, correct and skipped Study answers, draft restoration after reload, and the four-option keyboard popup with base vowel on release. |
-| Host unavailable | Passed. A local proxy returned HTTP 503 with the browser online. Started a new page under the same installed origin and looked up a previously unopened entry and stroke diagram. Also cold-reloaded with browser network disabled. Observed no runtime requests to external origins. |
-| Full backup | Passed. Exported a backup with an active Study draft, then restored it with network offline. The restore recovered the original draft and settings. |
-| Install and update recovery | Passed. Interrupted onboarding, retried without re-downloading the dictionary, and interrupted a newer version while retaining the current working cache. Retrying staged the update. An active session blocked the manual reload and retained its draft. Applying after the session ended preserved the chosen theme and removed the old completed cache. |
+| First launch and recommendation | The main screen opened before any Dictionary, preset or stroke transfer. Dismissed the recommendation and confirmed that it stayed dismissed after reload. |
+| Online use | Study opened HSK 1 with its own index and without the full Dictionary index. Study also opened a group in each of the Topic Vocabulary, Language Essentials and Most Common Words categories. Chinese, Pinyin and English searches, word details, lazy stroke packs and stroke controls passed. |
+| Partial offline | Closed the page and reopened with the host returning 503. The saved HSK draft reopened from the partial cache. Dictionary showed a local retry affordance. Added and edited a personal word with the host unavailable. |
+| Full offline | Started opt-in download in Settings, paused, resumed, cancelled, navigated to Study during transfer, interrupted a file, reopened and finished. Verified that the HSK index and Dictionary index each had one successful network transfer across the scenario. Opened an unfamiliar entry with the host blocked after full setup, played its strokes, then cold-reloaded with browser networking disabled. |
+| Existing behavior | Four PWA unit tests passed. Browser checks also passed for backup restore while offline, mnemonic saving, preferred pronunciation persistence, grading and skipping, draft recovery, the four-option custom keyboard, theme persistence and SHA-256 integrity checking. |
+| UI | Verified local SVG paths on preset icons, active tab indicator, no stray footer text or technical values and no horizontal overflow in the emulated viewport. The Chinese nav glyphs are the original text labels from Android. |
+| Update | A failed shell update kept the existing release usable. A retry staged the update. Active Study prevented manual reload and kept the draft. The new shell preserved settings and the offline download reused unchanged resources. |
+| Deployment | Updated the existing local workflow to the latest stable checked releases. The upload action delegates to its Node 24-compatible artifact dependency. [Checkout](https://github.com/actions/checkout/releases/tag/v7.0.1) · [Setup Node](https://github.com/actions/setup-node/releases/tag/v7.2.0) · [Configure Pages](https://github.com/actions/configure-pages/releases/tag/v6.0.0) · [Upload Pages artifact](https://github.com/actions/upload-pages-artifact/releases/tag/v5.0.0) · [Deploy Pages](https://github.com/actions/deploy-pages/releases/tag/v5.0.1). Triggers, tests, build and the `PWA/dist` upload path remain in place. The workflow was not executed remotely. |
 
-## Offline resources
+## Download profile
 
-| Resource | Size | License or provenance |
-| --- | ---: | --- |
-| Dictionary index, compressed entries and preset groups | 33,791,700 bytes | CC-CEDICT and adapted material CC BY-SA 4.0. HSK and SUBTLEX-CH redistribution questions are recorded in `PWA/data/lexicon/NOTICES.txt`. |
-| Stroke geometry and notices | 14,207,402 bytes | Hanzi Writer notices and MIT text. Geometry under the Arphic Public License. |
-| Breakdown and built-in mnemonics | 465,064 bytes | Make Me a Hanzi dictionary LGPL-3.0-or-later and graphics notices. Local notes from the Android snapshot. |
-| Supporting notices | 38,321 bytes | License texts from the Android asset bundle. |
-| Web runtime, icons and app files | 955,377 bytes | Local sql.js 1.13.0 with its MIT notice and the original Android icon source. |
+One representative headless run used a loopback server with a fixed 35 ms response delay. The before column replays the former sequential fetch, SHA-256 check and cache-write loop using the old uncompressed Dictionary index and unsplit stroke archive. It is a reconstruction of the former download behavior, not a measurement of a deployed site. The replay uses the current shell assets plus a minimal screen to mark when the blocking loop finishes. The actual preceding production manifest contained 157 resources and 49,457,864 bytes.
 
-## Reproduce the web checks
+| Metric | Blocking replay | Hybrid |
+| --- | ---: | ---: |
+| App usable | 6.899 s | 0.138 s |
+| Requests through first use, including shell requests | 160 | 15 |
+| Transfer through first use | 49,499,999 B | 380,900 B |
+| All resources available | 6.917 s | 4.210 s |
+| Total requests through full readiness | 160 | 240 |
+| Bytes served through full readiness | 49,499,999 B | 39,584,659 B |
+| Summed service-worker network duration | 6.170 s | 10.493 s |
+| Summed time in verification | 32.2 ms | 249.6 ms |
+| Summed Cache Storage writes | 174.8 ms | 221.7 ms |
+| IndexedDB write for a representative word/draft fixture | 0.4 ms | 0.4 ms |
+| Browser index read / read plus gzip expansion | 17.1 ms | 79.0 ms |
+| Open search database | 4.5 ms | 6.3 ms |
+| Sample SQLite search, three results | 22.9 ms | 19.0 ms |
+| Repeated request paths through full readiness | 2 | 5 |
 
-In `PWA/`, run `npm ci`, `npm test`, and `npm run build`. The optional browser tests take `CHROME_BIN` for the installed browser and `PLAYWRIGHT_MODULE` for an installed Playwright module if needed. Start the server with `PWA_BASE=/hanzi-trainer/` before running `node tests/mobile-smoke.mjs`. Set `PWA_URL` if you use a different local port or base path. Run `node tests/offline-update.mjs` after building. The update test starts its own temporary server.
+The serial loader spent most of its time waiting for responses and withheld the entire interface. The patch stages only the shell, puts three bulk requests in flight, gives foreground fetches high priority, and deduplicates overlapping foreground and bulk requests. Gzip reduces bytes at the cost of a one-time expansion. Preset and stroke packs increase the number of full-download requests in exchange for much smaller individual fetches. Indexes are built at build time and opened in a worker. Verification timers bracket different amounts of response reading in the two implementations, and parallel timings overlap. The repeated-path totals include shell bootstrap and service-worker requests. The browser test separately asserts that the reused data files are not fetched again.
 
-Physical-device installation, Safari, Android instrumentation, IME handling with real keyboards, device restart, low-memory performance, and production HTTPS on GitHub Pages remain unverified. Writing Practice has no equivalent feature in the reference Android build.
+## Reproduce
+
+From `PWA/`, run `npm ci`, `npm test` and `npm run build`. The browser tests accept `CHROME_BIN` and `PLAYWRIGHT_MODULE` for the installed Chromium browser and Playwright module.
+
+- `node tests/hybrid.mjs` benchmarks and tests the hybrid flow with a local server. An optional `BASELINE_DIR` can point at an intact pre-patch build.
+- `node tests/offline-update.mjs` exercises failed and successful updates using its own local server.
+- `node tests/mobile-smoke.mjs` runs the full offline and Study regressions. Serve the production output locally under `/hanzi-trainer/` first and set `PWA_URL` if needed.
+
+Physical Android Chrome, iOS Safari, installed standalone mode, actual system IMEs, and access from China were not tested. No Android files were changed in this patch.
+
