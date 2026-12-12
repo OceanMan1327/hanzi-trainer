@@ -1,0 +1,18 @@
+Hanzi Writer 3.7.3
+https://github.com/chanind/hanzi-writer/releases/tag/v3.7.3
+Distributed under the MIT license. See HANZI-WRITER-MIT.txt and HANZI-WRITER-COPYING.md.
+
+Hanzi Writer Data 2.0.1
+https://github.com/chanind/hanzi-writer-data
+https://registry.npmjs.org/hanzi-writer-data/-/hanzi-writer-data-2.0.1.tgz
+Derived from Make Me a Hanzi (https://github.com/skishore/makemeahanzi) and
+Arphic fonts, copyright (C) 1999 Arphic Technology Co., Ltd.
+Distributed without warranty under the Arphic Public License. See the included
+unmodified ARPHICPL.TXT and its Chinese translations. Recipients can copy,
+modify, and redistribute the data under those terms.
+
+On 2026-12-10, Hanzi Trainer packaged the original JSON byte-for-byte as individual
+gzip records in characters.hanzi. The adjacent characters.idx contains sorted
+little-endian int32 triplets (Unicode code point, byte offset, compressed length).
+There are no glyph or stroke-order changes. All originals are also available
+from the pinned npm archive above.

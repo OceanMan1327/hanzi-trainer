@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <link rel="stylesheet" href="/diagram.css">
+  <script defer src="/hanzi-writer.min.js"></script>
+  <script defer src="/diagram.js"></script>
+</head>
+<body>
+  <svg id="diagram" viewBox="0 0 256 256" aria-hidden="true">
+    <rect id="paper" width="256" height="256" />
+    <path id="guides" fill="none" stroke-width="1" d="M128,1 V255 M1,128 H255 M1,1 L255,255 M255,1 L1,255" />
+    <rect id="border" x="0.5" y="0.5" width="255" height="255" fill="none" stroke-width="1" />
+    <defs id="clips"></defs>
+    <g id="outlines"></g>
+    <g id="traces"></g>
+  </svg>
+</body>
+</html>

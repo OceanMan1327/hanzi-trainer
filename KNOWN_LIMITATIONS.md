@@ -1,0 +1,9 @@
+# Known limitations
+
+- The reference Android release has Chinese-to-Pinyin Study and Stroke Order playback. Its source contains no English-answer study mode, writing surface, or handwriting grader. The port retains alternatives and the existing Study mode. It does not add a new exercise to resolve the conflicting references in the brief.
+- The PWA uses browser fonts, DOM layouts, SVG and native browser forms. Chinese glyph shape, typography, dialogs, animation timing, keyboard behavior and safe-area handling can differ from Android Compose. Personal search uses web-side ranking and may differ where several terms tie or Pinyin tone marks are mixed.
+- Mobile Chromium emulation does not cover iOS Safari or Android Chrome installation on real devices, browser and IME behavior, switch control, low memory, or device reboot. See the [test report](TEST_REPORT.md) for exact coverage.
+- First setup, repairs that need files, and update checks require the host to be reachable. Installed offline use depends on the browser retaining the site’s storage. Backup JSON provides recovery if the site’s storage is removed. CSV contains vocabulary, pronunciations and translations.
+- Native Android and the PWA have separate storage. Android shares vocabulary via CSV. The PWA JSON backup is versioned independently of the Android Room schema.
+- The source notices call for verification of redistribution terms for the supplied HSK vocabulary transcription and SUBTLEX-CH frequency data before public distribution. The workspace retains their bundled snapshots and provenance for local use. Review those terms before enabling the Pages workflow.
+- GitHub Pages behavior over real HTTPS and local accessibility from networks in China have not been independently measured. The local browser tests simulate a host that responds with errors.

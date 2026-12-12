@@ -1,0 +1,32 @@
+Hanzi Trainer offline vocabulary data
+
+CC-CEDICT, MDBG and the CC-CEDICT contributors
+https://www.mdbg.net/chinese/dictionary?page=cc-cedict
+Creative Commons Attribution-ShareAlike 4.0 International
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Source: CC-CEDICT 1.0, traditional/simplified UTF-8 snapshot dated
+2026-12-09T22:18:37Z, file cedict_ts.u8.
+SHA-256: 29b8a5c0703265780ddd1919725ca821f3a83cbae17bd2b02b6e8bd8fa91e02f
+Hanzi Trainer adapted the material into a SQLite dictionary by grouping
+simplified headwords and pronunciations, formatting Pinyin, parsing meaning
+links and measure words, and adding search indexes and display previews.
+The adapted CC-CEDICT dictionary material remains available under CC BY-SA 4.0.
+Personal glosses and edits belong to the user.
+
+HSK Vocabulary
+The supplied preset data uses Hanzi from a transcription of the 2025 HSK syllabus.
+https://github.com/uranbekanarbaev/hsk-3.0-vocabulary-dataset/blob/main/data/hsk-3.0-all.csv
+Source blob: 84dcdd698918213db4f0971fc539fe2f0fbb2084
+Verify the syllabus-derived word-list redistribution terms before public distribution.
+
+Most Common Words
+The supplied presets use SUBTLEX-CH subtitle corpus word counts, filtered to
+distinct forms present in this CC-CEDICT snapshot.
+https://github.com/leonsilicon/subtlex-ch-wf/blob/main/SUBTLEX-CH-WF.json
+Source blob: 24d8a30a3f6db2087dd8cd9f0453b0d5dfcd1448
+Paper: Cai and Brysbaert (2010), https://doi.org/10.1371/journal.pone.0010729
+Verify redistribution terms for the underlying frequency data and its mirror before public distribution.
+
+Topic Vocabulary and Language Essentials were curated for Hanzi Trainer.
+Stroke diagrams and animation code have separate notices in stroke-order/licenses.
