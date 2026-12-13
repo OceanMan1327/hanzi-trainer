@@ -1,3 +1,4 @@
+importScripts('./resource-transfer.js');
 const prefix='hanzi-'+self.registration.scope+'-';
 const cacheName=prefix+'hybrid-'+RELEASE.version;
 const key=path=>new URL(path,self.registration.scope).href;
@@ -6,6 +7,11 @@ const resources=new Map(RELEASE.resources.map(resource=>[key(resource.path),reso
 const legacyPaths=new Set(['data/lexicon/index.sqlite','data/stroke-order/characters.hanzi']);
 const inFlight=new Map();
 const failures=new Set();
+const diagnostics=[];
+function record(item){
+  diagnostics.push(item);
+  if(diagnostics.length>150)diagnostics.shift();
+}
 let downloaded=0, networkTime=0, hashTime=0, cacheTime=0, requests=0;
 let job, state='idle';
 
@@ -23,42 +29,52 @@ async function valid(response,resource){
     return [...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,'0')).join('')===resource.sha;
   },duration=>hashTime+=duration);
 }
-async function fromNetwork(url,background){
-  const controller=new AbortController();
-  const timeout=setTimeout(()=>controller.abort(),15000);
-  requests++;
-  try{return await measured(async()=>{
-    const response=await fetch(url,{cache:'no-store',signal:controller.signal,priority:background?'low':'high'});
-    if(!response.ok)throw Error('Host returned '+response.status);
-    const bytes=await response.arrayBuffer();
-    downloaded+=bytes.byteLength;
-    return new Response(bytes,{headers:{'Content-Type':response.headers.get('Content-Type')??'application/octet-stream'}});
-  },duration=>networkTime+=duration);}
-  finally{clearTimeout(timeout);}
-}
 function ensure(resource,background=false){
   const url=key(resource.path);
-  if(!inFlight.has(url)){
-    const task=(async()=>{
-      const cache=await caches.open(cacheName);
+  const existing=inFlight.get(url);
+  if(existing){
+    if(!background)existing.foreground=true;
+    return existing.task.then(file=>file.clone());
+  }
+  const transfer={foreground:!background,controller:new AbortController()};
+  transfer.task=(async()=>{
+    let cache,file,details;
+    const cacheDetails={url,type:resource.stage,expectedBytes:resource.bytes,attempt:0,stage:'cache'};
+    try{
+      cache=await caches.open(cacheName);
       const cached=await cache.match(url);
       if(cached){failures.delete(resource.path);return cached;}
-      let file;
       for(const name of await oldCaches()){
         const candidate=await caches.match(url,{cacheName:name});
-        if(await valid(candidate,resource)){file=candidate;break;}
+        if(await valid(candidate,resource)){
+          file=candidate;
+          details={...cacheDetails,receivedBytes:resource.bytes,integrity:'passed',cache:'found in older cache'};
+          break;
+        }
       }
-      if(!file){
-        file=await fromNetwork(url,background);
-        if(!await valid(file,resource))throw Error('Integrity check failed');
-      }
+    }catch(error){record({...cacheDetails,error:error.message,cache:'read failed'});}
+    if(!file){
+      const onFailure=attempt=>{
+        record(attempt);requests++;networkTime+=attempt.durationMs;
+      };
+      ({file,details}=await transferTrainerResource(resource,url,{signal:transfer.controller.signal,
+        background:!transfer.foreground,record:onFailure,progress:bytes=>{downloaded+=bytes;}}));
+      requests++;networkTime+=details.durationMs;hashTime+=details.hashMs??0;
+    }
+    try{
+      if(!cache)throw Error('Cache Storage is unavailable');
       await measured(()=>cache.put(url,file.clone()),duration=>cacheTime+=duration);
+      details.cache='saved';details.stage='complete';
       failures.delete(resource.path);
-      return file;
-    })().catch(error=>{failures.add(resource.path);throw error;}).finally(()=>inFlight.delete(url));
-    inFlight.set(url,task);
-  }
-  return inFlight.get(url).then(file=>file.clone());
+    }catch(error){
+      details.cache='write failed';details.stage='cache';details.error=error.message;
+      failures.add(resource.path);
+    }
+    record(details);
+    return file;
+  })().catch(error=>{if(!error.cancelled)failures.add(resource.path);throw error;}).finally(()=>inFlight.delete(url));
+  inFlight.set(url,transfer);
+  return transfer.task.then(file=>file.clone());
 }
 async function status(verify=false){
   const cache=await caches.open(cacheName);
@@ -95,15 +111,17 @@ function download(){
     const cache=await caches.open(cacheName);
     const saved=new Set((await cache.keys()).map(request=>request.url));
     const remaining=RELEASE.resources.filter(resource=>!saved.has(key(resource.path)));
-    let position=0, consecutiveFailures=0;
-    async function consume(){
-      while(state==='downloading'&&position<remaining.length){
+    let position=0, consecutiveFailures=0, limit=2;
+    async function consume(lane){
+      while(state==='downloading'&&lane<limit&&position<remaining.length){
         const resource=remaining[position++];
         try{await ensure(resource,true);consecutiveFailures=0;}
-        catch{if(++consecutiveFailures>=4&&state==='downloading')state='paused';}
+        catch(error){
+          if(error.retryable){limit=1;if(++consecutiveFailures>=3&&state==='downloading')state='paused';}
+        }
       }
     }
-    await Promise.all([consume(),consume(),consume()]);
+    await Promise.all([consume(0),consume(1)]);
     if(state==='downloading')state='idle';
     const result=await status();
     if(result.ready){
@@ -119,6 +137,8 @@ self.addEventListener('fetch',event=>{
   const {request}=event;
   const scope=self.registration.scope;
   if(request.method!=='GET'||!request.url.startsWith(scope))return;
+  const url=new URL(request.url);
+  if(url.searchParams.has('direct-resource'))return;
   if(request.url.startsWith(key('__legacy__/'))){
     const path=request.url.slice(key('__legacy__/').length);
     if(!legacyPaths.has(path))return;
@@ -131,12 +151,19 @@ self.addEventListener('fetch',event=>{
     })());
     return;
   }
-  const resource=resources.get(request.mode==='navigate'?key('index.html'):request.url);
-  if(resource)event.respondWith(ensure(resource).catch(()=>new Response('Resource unavailable',{status:503})));
+  const resource=resources.get(url.pathname===new URL(scope).pathname?key('index.html'):url.origin+url.pathname);
+  if(resource)event.respondWith(ensure(resource).catch(error=>new Response(error.message,{status:503})));
+
 });
 self.addEventListener('message',event=>{
   const port=event.ports[0];
   const reply=promise=>event.waitUntil(promise.then(info=>port?.postMessage(info),error=>port?.postMessage({error:error.message})));
+  if(event.data?.type==='decode-error'){
+    const resource=resources.get(key(event.data.path));
+    if(resource)record({url:key(resource.path),type:resource.stage,expectedBytes:resource.bytes,
+      stage:'decompression or format',error:String(event.data.error).slice(0,200),cache:'unchanged'});
+    return;
+  }
   switch(event.data){
     case 'ACTIVATE':event.waitUntil(self.skipWaiting());break;
     case 'DOWNLOAD':{
@@ -145,7 +172,17 @@ self.addEventListener('message',event=>{
       reply(status());break;
     }
     case 'PAUSE':if(job)state='paused';reply(status());break;
-    case 'CANCEL':if(job)state='idle';reply(status());break;
+    case 'CANCEL':
+      if(job){
+        state='idle';
+        for(const transfer of inFlight.values())if(!transfer.foreground)transfer.controller.abort();
+      }
+      reply(status());break;
+    case 'DIAGNOSTICS':reply(status().catch(error=>({cacheError:error.message})).then(info=>({
+      workerVersion:RELEASE.version,manifestVersion:RELEASE.version,scope:self.registration.scope,
+      cache:{name:cacheName,state,verifiedBytes:info.loaded??null,ready:info.ready??false,error:info.cacheError??null},
+      attempts:[...diagnostics],
+    })));break;
     case 'VERIFY':reply(status(true));break;
     case 'STATUS':reply(status());break;
   }

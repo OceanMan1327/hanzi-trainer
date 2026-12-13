@@ -174,42 +174,41 @@ export function strokePanel(app,text){
     drawing.append(definitions,group);
     const total=glyph.strokes.length;
     const position=el('span',{class:'muted'});
-    const slider=el('input',{type:'range',min:0,max:total,value:total,'aria-label':'Stroke position'});
     const speed=el('select',{'aria-label':'Stroke speed',onChange:()=>app.update(s=>{s.settings.strokeSpeed=Number(speed.value);},false)},
       [.5,1,1.5,2].map(value=>el('option',{value,selected:value===app.state.settings.strokeSpeed},value.toFixed(1)+'x')));
-    let count=total,fraction=0,playing=false,manual=false,previous=0;
+    const durations=glyph.medians.map(path=>{
+      const length=path.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p[0]-path[i][0],p[1]-path[i][1]),0);
+      return Math.max(260,Math.min(850,length*.42));
+    });
+    let count=total,elapsed=0,playing=false,previous=null;
+    let playbackSpeed=Number(speed.value);
     function draw(){
       ink.forEach(({contour,trace},i)=>{
-        contour.setAttribute('fill',manual&&i===count-1?'var(--accent)':i<count?'var(--accent-text)':'var(--stroke)');
+        const fraction=i===count?elapsed/durations[i]:0;
+        contour.setAttribute('fill',i<count?'var(--accent-text)':'var(--stroke)');
         trace.setAttribute('visibility',i===count&&fraction>0?'visible':'hidden');
         trace.setAttribute('stroke-dashoffset',1-fraction);
       });
-      const step=count+(fraction>0?1:0);
-      position.textContent='Stroke '+step+' / '+total;slider.value=step;
-      play.setAttribute('aria-label',playing?'Pause':'Play');
-      play.replaceChildren(icon(playing?'stroke_pause':'stroke_play'));
+      const step=Math.min(total,count+(playing?1:0));
+      position.textContent='Stroke '+step+' / '+total;
+      play.setAttribute('aria-disabled',String(playing));
     }
-    function seek(n){playing=false;manual=true;count=Math.max(0,Math.min(n,total));fraction=0;cancelAnimationFrame(frame);draw();}
     function tick(time){
-      if(!playing||!block.isConnected||run!==generation||document.hidden){playing=false;draw();return;}
-      const path=glyph.medians[count];
-      const length=path.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p[0]-path[i][0],p[1]-path[i][1]),0);
-      if(previous)fraction+=(time-previous)*app.state.settings.strokeSpeed/Math.max(260,Math.min(850,length*.42));
+      if(!block.isConnected||run!==generation)return;
+      if(previous!==null)elapsed+=Math.min(time-previous,50)*playbackSpeed;
       previous=time;
-      if(fraction>=1){count++;fraction=0;}
-      if(count>=total)playing=false;
+      while(count<total&&elapsed>=durations[count])elapsed-=durations[count++];
+      playing=count<total;
       draw();
       if(playing)frame=requestAnimationFrame(tick);
     }
-    function start(replay=false){
-      if(replay||count===total){count=0;fraction=0;}
-      playing=true;manual=false;previous=0;cancelAnimationFrame(frame);frame=requestAnimationFrame(tick);draw();
+    function start(){
+      if(playing)return;
+      count=0;elapsed=0;playing=true;previous=null;playbackSpeed=Number(speed.value);
+      draw();frame=requestAnimationFrame(tick);
     }
-    const play=button(icon('stroke_play'),()=>{if(playing){playing=false;cancelAnimationFrame(frame);draw();}else start();},'icon',{'aria-label':'Play'});
-    slider.addEventListener('input',()=>seek(Number(slider.value)));
-    area.replaceChildren(drawing,position,slider,el('div',{class:'row'},
-      button(icon('stroke_previous'),()=>seek(count-1),'icon',{'aria-label':'Previous stroke'}),play,
-      button(icon('stroke_next'),()=>seek(count+1),'icon',{'aria-label':'Next stroke'}),button(icon('stroke_replay'),()=>start(true),'icon',{'aria-label':'Replay'}),speed));
+    const play=button([icon('stroke_play',20),'Play'],start,'primary stroke-play');
+    area.replaceChildren(drawing,position,el('div',{class:'row stroke-controls'},play,speed));
     draw();
   }
   for(const [index,ch] of chars.entries())selector.append(button(ch,()=>show(index),'text',{lang:'zh','aria-label':'Select '+ch+', character '+(index+1)+' of '+chars.length}));
@@ -301,6 +300,6 @@ export function wordEditor(app,word){
         await app.update(s=>saveWord(s,values),false);modal.close();app.render();
       }catch(error){message.textContent=error.message;}
     },'primary'),
-  ]);
+  ],button(icon('word_back'),()=>modal.close(),'icon back',{'aria-label':'Back'}));
   chinese.focus();
 }

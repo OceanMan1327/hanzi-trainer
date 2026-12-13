@@ -1,6 +1,20 @@
 # Hanzi Trainer PWA test report
 
-## Hybrid online/offline patch
+## Navigation, Stroke Order and resource loading patch
+
+Production release `d3fd7ab610bed379` contains 235 verified offline resources totaling 39,467,944 bytes. The separately generated public `resource-manifest.json` is available for troubleshooting.
+
+- Nine unit tests passed, including response timeout, body inactivity, interrupted streams, bounded HTTP retries, permanent errors, checksum errors and manual cancel.
+- Mobile Chromium verified the original visible Back path in both themes on preset groups, word details, the editor, and Settings license screens. Dictionary search and scroll position survived a Back round trip.
+- The same browser verified the simplified Play and speed controls, live stroke progress, replay and character switching. The former seek, previous and next controls are absent.
+- The 11,979,400-byte Dictionary index completed a paced 15.99-second transfer on the Pages-style subpath. The browser test checked temporary 503 recovery, a single 404 attempt, unexpected HTML rejection, copyable diagnostics, the direct URL bypass and partial offline use.
+- The normal browser regressions for hybrid startup, full downloads, interrupted updates, offline Study, and backup restoration passed.
+- An isolated upgrade from the actual published worker and app shell `464f1667fb6c100d` preserved a personal word and reused its verified Dictionary detail shard without a repeat network request. A preset compressed on different build hosts had a different checksum, so the fixture served its exact published bytes before upgrading.
+- A direct audit of the published site checked all 234 entries against the live manifest. The detailed analysis, direct test URLs and comparison of one, two and three download workers are in the [resource loading report](PWA/RESOURCE_LOADING_REPORT.md).
+
+Reproduce with `npm test`, `npm run build`, and `node tests/navigation-resources.mjs` using the browser environment variables below. Physical Android, iOS and installed standalone behavior remain unverified. The patch was not published.
+
+## Earlier hybrid online/offline patch
 
 Production release `de5169e5626a8c09` contains 234 verified resources totaling 39,461,294 bytes (37.63 MiB). The full dictionary still contains 121,792 entries. Packaging validates the membership count for all 40 preset groups and byte-level validation confirmed all 9,574 stroke blocks across the 38 generated geometry packs. The expanded Dictionary index matched the source SQLite file byte for byte.
 

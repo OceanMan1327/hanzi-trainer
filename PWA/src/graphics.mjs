@@ -1,8 +1,12 @@
-import {fetchResource} from './offline.mjs';
+import {fetchResource,reportDecodeError} from './offline.mjs';
 export const hanCharacters=text=>[...text].filter(c=>/\p{Script=Han}/u.test(c));
 const read=fetchResource;
-export async function expandGzip(response){
-  return new Response(response.body.pipeThrough(new DecompressionStream('gzip')));
+async function decodeGzip(response,path,consume){
+  try{return await consume(new Response(response.body.pipeThrough(new DecompressionStream('gzip'))));}
+  catch(error){
+    reportDecodeError(path,error);
+    throw Error('Couldn’t decode this resource. Check offline resources, then retry.');
+  }
 }
 let strokeIndex,reference,legacyArchive;
 const packs=new Map();
@@ -33,7 +37,8 @@ export async function strokes(character) {
       }
       const {content,legacy}=await packs.get(group);
       const start=legacy?offset:new DataView(content).getUint32((middle%256)*4,true);
-      const glyph=await (await expandGzip(new Response(content.slice(start,start+size)))).json();
+      const path=legacy?'./data/stroke-order/characters.hanzi':'./data/stroke-order/packs/'+group+'.hanzi';
+      const glyph=await decodeGzip(new Response(content.slice(start,start+size)),path,file=>file.json());
       recent.set(character,glyph);if(recent.size>24)recent.delete(recent.keys().next().value);
       return glyph;
     }
@@ -42,8 +47,11 @@ export async function strokes(character) {
 }
 export async function characters() {
   reference??=Promise.all([
-    (async()=>new Map((await (await expandGzip(await read('./data/character-breakdown/dictionary.hanzi'))).text())
-      .trim().split('\n').map(line=>{const row=JSON.parse(line);return [row.character,row];})))(),
+    (async()=>{
+      const path='./data/character-breakdown/dictionary.hanzi';
+      return decodeGzip(await read(path),path,async response=>new Map((await response.text())
+        .trim().split('\n').map(line=>{const row=JSON.parse(line);return [row.character,row];})));
+    })(),
     read('./data/character-breakdown/mnemonics.json').then(r=>r.json()),
     read('./data/character-breakdown/verified-geometry.json').then(r=>r.json()),
   ]).catch(error=>{reference=undefined;throw error;});

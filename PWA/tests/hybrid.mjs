@@ -196,7 +196,7 @@ async function functional(){
     await page.getByRole('searchbox').fill('xiè xie');
     await page.locator('.word-row .hanzi').getByText('谢谢',{exact:true}).first().click();
     await page.getByRole('img',{name:'Stroke diagram for 谢'}).waitFor();
-    await button(page,'Previous stroke').click();
+    await button(page,'Play').click();
     assert.ok(host.traffic.some(row=>row.path.startsWith('data/stroke-order/packs/')));
     assert.ok(!host.traffic.some(row=>row.path==='data/stroke-order/characters.hanzi'));
     await button(page,'Study').click();

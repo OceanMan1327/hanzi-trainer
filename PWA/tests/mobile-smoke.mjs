@@ -50,9 +50,8 @@ try{
   await pick('谢谢');
   await title('Stroke Order').waitFor();
   await page.getByRole('img',{name:'Stroke diagram for 谢'}).waitFor();
-  await button('Previous stroke').click();
   await button('Play').click();
-  await button('Pause').click();
+  await page.getByText(/^Stroke 1 \/ /).waitFor();
   await button('Add to My Group').click();
   await button('+ Add mnemonic').click();
   await page.getByRole('textbox',{name:'Mnemonic'}).fill('Thank the teacher twice');

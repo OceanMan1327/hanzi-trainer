@@ -50,6 +50,10 @@ export async function offlineCommand(command){
     target.postMessage(command,[channel.port2]);
   });
 }
+export function reportDecodeError(path,error){
+  const url=new URL(path,location.href);
+  navigator.serviceWorker?.controller?.postMessage({type:'decode-error',path:url.href,error:error.message});
+}
 export const offlineCheck=(verify=false)=>offlineCommand(verify?'VERIFY':'STATUS');
 export async function checkUpdate(){
   if(!registration)throw Error('Service Worker registration unavailable.');

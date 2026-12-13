@@ -55,8 +55,9 @@ function offlineResources(app){
   const cancel=control('Cancel',()=>offlineCommand('CANCEL'));
   const retry=control('Retry failed downloads',()=>offlineCommand('DOWNLOAD'));
   const check=control('Check offline resources',()=>offlineCheck(true));
+  const diagnostics=button('Copy diagnostics',()=>copyDiagnostics(app),'text');
   const card=panel(title('Offline resources'),label,progress,stage,transfer,
-    el('div',{class:'offline-actions'},start,pause,resume,cancel,retry,check),files);
+    el('div',{class:'offline-actions'},start,pause,resume,cancel,retry,check,diagnostics),files);
   card.id='offline-resources';
   function show(info){
     latest=info;
@@ -84,6 +85,25 @@ function offlineResources(app){
   };
   requestAnimationFrame(refresh);
   return card;
+}
+async function copyDiagnostics(app){
+  let report;
+  try{report=await offlineCommand('DIAGNOSTICS');}
+  catch(error){report={error:error.message};}
+  if(!report?.workerVersion&&!report?.error)report={error:'The active service worker has no diagnostics yet. Apply the prepared update and reopen Settings.'};
+  const page=new URL(location.href);
+  page.hash='';page.search='';
+  const text=JSON.stringify({appVersion:'2.6.2',address:page.href,...report},null,2);
+  try{
+    await navigator.clipboard.writeText(text);
+    app.notify('Diagnostics copied.');
+  }catch{
+    const field=el('textarea',{readonly:true,rows:12,value:text,'aria-label':'Resource diagnostics'});
+    const dialog=el('dialog',{},title('Resource diagnostics'),field,
+      button('Close',()=>dialog.close(),'text'));
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    document.body.append(dialog);dialog.showModal();field.select();
+  }
 }
 export function renderSettings(app){
   const settings=app.state.settings;

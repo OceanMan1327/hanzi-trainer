@@ -60,7 +60,7 @@ try{
   version=2;
   await button('Check for updates').click();
   await page.getByText('The update could not be prepared',{exact:false}).waitFor();
-  assert.equal(interruptedRequests,1);
+  assert.equal(interruptedRequests,3);
   assert.equal(await button('Apply prepared update').count(),0);
   await page.getByText(oldRelease.version,{exact:false}).waitFor();
   assert.equal(reread,1);

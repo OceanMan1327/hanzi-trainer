@@ -34,7 +34,7 @@ const icons={
       {
         "d": "M6,6l12,12 M18,6l-12,12",
         "fill": "none",
-        "stroke": "#FF000000",
+        "stroke": "currentColor",
         "stroke-width": "2",
         "stroke-linecap": "round"
       }
@@ -55,7 +55,7 @@ const icons={
     "paths": [
       {
         "d": "M3,12l5,-7h12a1,1 0,0 1,1 1v12a1,1 0,0 1,-1 1H8zM12,9l6,6m0,-6l-6,6",
-        "fill": "#00000000",
+        "fill": "none",
         "stroke": "currentColor",
         "stroke-width": "1.7",
         "stroke-linecap": "round",
@@ -68,7 +68,7 @@ const icons={
     "paths": [
       {
         "d": "M6,9l6,6 6,-6",
-        "fill": "#00000000",
+        "fill": "none",
         "stroke": "currentColor",
         "stroke-width": "2",
         "stroke-linecap": "round",
@@ -140,7 +140,7 @@ const icons={
       {
         "d": "M10.5,4a6.5,6.5 0,1 0,0 13a6.5,6.5 0,1 0,0 -13 M15.1,15.1l4.9,4.9",
         "fill": "none",
-        "stroke": "#FF000000",
+        "stroke": "currentColor",
         "stroke-width": "2",
         "stroke-linecap": "round"
       }
@@ -161,7 +161,7 @@ const icons={
     "paths": [
       {
         "d": "M17,5h2v14h-2z M5,5 L16,12 L5,19 Z",
-        "fill": "#FF000000"
+        "fill": "currentColor"
       }
     ],
     "box": "0 0 24 24"
@@ -170,7 +170,7 @@ const icons={
     "paths": [
       {
         "d": "M6,5h4v14H6z M14,5h4v14h-4z",
-        "fill": "#FF000000"
+        "fill": "currentColor"
       }
     ],
     "box": "0 0 24 24"
@@ -179,7 +179,7 @@ const icons={
     "paths": [
       {
         "d": "M8,5 L19,12 L8,19 Z",
-        "fill": "#FF000000"
+        "fill": "currentColor"
       }
     ],
     "box": "0 0 24 24"
@@ -188,7 +188,7 @@ const icons={
     "paths": [
       {
         "d": "M5,5h2v14H5z M19,5 L8,12 L19,19 Z",
-        "fill": "#FF000000"
+        "fill": "currentColor"
       }
     ],
     "box": "0 0 24 24"
@@ -197,7 +197,7 @@ const icons={
     "paths": [
       {
         "d": "M12,5V2L7,7l5,5V7a6,6 0,1 1,-6 6H4a8,8 0,1 0,8 -8z",
-        "fill": "#FF000000"
+        "fill": "currentColor"
       }
     ],
     "box": "0 0 24 24"
@@ -246,7 +246,7 @@ const icons={
       {
         "d": "M19,12H5M12,5l-7,7l7,7",
         "fill": "none",
-        "stroke": "#FF000000",
+        "stroke": "currentColor",
         "stroke-width": "2",
         "stroke-linecap": "round",
         "stroke-linejoin": "round"
@@ -259,7 +259,7 @@ const icons={
       {
         "d": "M9,5l7,7l-7,7",
         "fill": "none",
-        "stroke": "#FF000000",
+        "stroke": "currentColor",
         "stroke-width": "2",
         "stroke-linecap": "round",
         "stroke-linejoin": "round"
@@ -272,7 +272,7 @@ const icons={
       {
         "d": "M4,20l4.5,-1l11,-11c1,-1 1,-2.5 0,-3.5s-2.5,-1 -3.5,0l-11,11z M14.5,6l3.5,3.5",
         "fill": "none",
-        "stroke": "#FF000000",
+        "stroke": "currentColor",
         "stroke-width": "2",
         "stroke-linecap": "round",
         "stroke-linejoin": "round"

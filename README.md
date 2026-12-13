@@ -31,6 +31,8 @@ My Group uses the Android `Chinese,Pinyin,English` CSV format with one line per 
 
 Settings → Updates checks for a new app version. A verified shell is staged before activation and compatible cached data can be reused. Apply a prepared update after finishing the current Study session or closing the editor. Resource downloads use Cache Storage. Personal data uses IndexedDB separately.
 
+If a resource fails, use **Settings → Offline resources → Copy diagnostics**. The report contains transfer and cache information and excludes personal data. [Troubleshooting and direct Pages test links](PWA/RESOURCE_LOADING_REPORT.md)
+
 ## Deployment
 
 The workflow in `.github/workflows/deploy.yml` builds and tests the PWA on pushes to `main` and publishes only `PWA/dist/`. Enable GitHub Actions as the Pages source in an authorized repository after reviewing the data terms in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md). The build uses a relative Vite base and hash routes. The same output can be served at a site root or under a directory. [Vite production base configuration](https://vite.dev/guide/build.html#public-base-path).

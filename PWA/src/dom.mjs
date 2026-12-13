@@ -23,8 +23,9 @@ export function formatSpans(text,spans) {
   });
   return [...nodes,text.slice(offset)];
 }
-export function dialog(title,content,actions){
-  const node=el('dialog',{},el('h2',{},title),content,el('div',{class:'row dialog-actions'},actions));
+export function dialog(title,content,actions,leading){
+  const heading=el('h2',{},title);
+  const node=el('dialog',{},leading?el('div',{class:'row dialog-heading'},leading,heading):heading,content,el('div',{class:'row dialog-actions'},actions));
   node.addEventListener('close',()=>node.remove(),{once:true});
   document.body.append(node);
   node.showModal();

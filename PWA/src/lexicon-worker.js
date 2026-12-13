@@ -1,10 +1,18 @@
 const dictionaries=new Map();
 let engine,logic;
 const unavailable=()=>Error('Dictionary data is unavailable. Try again when the host is reachable.');
-async function gzip(path){
+async function digestResource(path,consume){
   const response=await fetch(path);
   if(!response.ok)throw unavailable();
-  return new Response(response.body.pipeThrough(new DecompressionStream('gzip')));
+  try{return await consume(new Response(response.body.pipeThrough(new DecompressionStream('gzip'))));}
+  catch(error){
+    self.postMessage({decodeFailure:{path,error:error.message}});
+    throw Error('Couldn’t decode Dictionary data. Check offline resources, then retry.');
+  }
+}
+async function legacyIndex(){
+  const response=await fetch('./__legacy__/data/lexicon/index.sqlite').catch(()=>null);
+  return response?.ok?response:null;
 }
 function db(group){
   const key=group||'all';
@@ -17,12 +25,18 @@ function db(group){
   const task=(async()=>{
     const sql=await engine;
     if(group){
-      try{return new sql.Database(new Uint8Array(await (await gzip('./data/lexicon/groups/'+encodeURIComponent(group)+'.sqlite.gz')).arrayBuffer()));}
-      catch{return db(null);}
+      try{
+        return await digestResource('./data/lexicon/groups/'+encodeURIComponent(group)+'.sqlite.gz',
+          async file=>new sql.Database(new Uint8Array(await file.arrayBuffer())));
+      }catch(error){
+        const legacy=await legacyIndex();
+        if(!legacy)throw error;
+        return new sql.Database(new Uint8Array(await legacy.arrayBuffer()));
+      }
     }
-    const legacy=await fetch('./__legacy__/data/lexicon/index.sqlite').catch(()=>null);
-    const file=legacy?.ok?legacy:await gzip('./data/lexicon/index.sqlite.gz');
-    return new sql.Database(new Uint8Array(await file.arrayBuffer()));
+    const legacy=await legacyIndex();
+    if(legacy)return new sql.Database(new Uint8Array(await legacy.arrayBuffer()));
+    return digestResource('./data/lexicon/index.sqlite.gz',async file=>new sql.Database(new Uint8Array(await file.arrayBuffer())));
   })().catch(error=>{dictionaries.delete(key);throw error;});
   dictionaries.set(key,task);
   return task;
@@ -68,9 +82,7 @@ const ids=new Map(), detailShards=new Map();
 async function details(id){
   const number=Math.floor((id-1)/1024);
   if(!detailShards.has(number)){
-    const response=await fetch('./data/lexicon/details/'+number+'.json.gz');
-    if(!response.ok)throw Error('Missing local dictionary details');
-    const data=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
+    const data=await digestResource('./data/lexicon/details/'+number+'.json.gz',file=>file.json());
     detailShards.set(number,data);
     if(detailShards.size>4)detailShards.delete(detailShards.keys().next().value);
   }

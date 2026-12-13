@@ -4,7 +4,7 @@ import {hanKey,pinyinKey,stripTones,typedPinyin,parseCSV,exportCSV} from './logi
 import {wordRow,wordDetails,wordEditor,breakdownPanels} from './word-ui.mjs';
 import {groupList,renderStudy,keyboard} from './study-ui.mjs';
 import {renderSettings,licenseList,licenseDetails} from './settings-ui.mjs';
-import {startOffline,waitForController} from './offline.mjs';
+import {startOffline,waitForController,reportDecodeError} from './offline.mjs';
 import groups from '../data/lexicon/groups.json';
 import {icon} from './icons.mjs';
 const main=document.querySelector('main'), header=document.querySelector('header'), bottom=document.querySelector('footer');
@@ -13,18 +13,24 @@ const tabs=[['study','学','Study'],['my-words','词','My Words'],['dictionary',
 const route=()=>(location.hash.slice(1)||'study').split('/').map(decodeURIComponent);
 let database,worker,loaded=false,refreshing=false,generation=0,request=0,toastTimer,studyStart=0;
 const waiting=new Map(), queries=new Map(), scroll=new Map();
+let renderedRoute;
+history.scrollRestoration='manual';
 const app={
   state:null, groups, knownKeys:new Map(), completed:null, studyExpanded:null, wordsExpanded:new Set(),
   showKeyboard:false, keyboardInput:null, afterRender:null, updateAvailable:false,
   go(path){
     if(location.hash==='#'+path){this.render();return;}
     this.showKeyboard=false;
-    scroll.set(location.hash,main.scrollTop);
     history.pushState({trainer:true,back:true},'', '#'+path);
     onRouteChange();
   },
   back(){
-    if(history.state?.back)history.back();else this.go('study');
+    if(history.state?.back){history.back();return;}
+    const [page,kind,,group]=route();
+    const parent=page==='group'?'my-words':page==='word'?
+      (group?'group/'+encodeURIComponent(group):kind==='personal'?'group/my_group':'dictionary'):
+      page==='license'?'licenses':['licenses','settings'].includes(page)&&kind?'settings':page==='licenses'?'settings':'study';
+    this.go(parent);
   },
   personal(word){return this.state.words.find(w=>w.key===word.key);},
   openWord(kind,id,group){this.go('word/'+kind+'/'+encodeURIComponent(id)+(group?'/'+encodeURIComponent(group):''));},
@@ -63,6 +69,8 @@ const app={
   async render(keepScroll=false,options={}){
     if(!loaded)return;
     const token=++generation, oldScroll=main.scrollTop;
+    if(renderedRoute&&renderedRoute!==location.hash){scroll.set(renderedRoute,oldScroll);renderedRoute=null;}
+    const restoreTop=keepScroll?oldScroll:scroll.get(location.hash)??0;
     const [page,kind,wordId,wordGroup]=route();
     this.afterRender=null;
     this.keyboardInput=null;
@@ -76,7 +84,7 @@ const app={
     };
     this.renderFooter();
     try{
-      if(page==='dictionary'){heading='Dictionary';nodes=browseList(this,null);}
+      if(page==='dictionary'){heading='Dictionary';nodes=browseList(this,null,restoreTop);}
       else if(page==='my-words'){
         heading='My Words';
         nodes=groupList(this,{onSelect:id=>this.go('group/'+id)});
@@ -87,7 +95,7 @@ const app={
           heading='My Group';
           action=button(icon('more'),()=>myGroupActions(this),'icon',{'aria-label':'My Group actions'});
           nodes=personalList(this);
-        }else{heading=group?.name??'Word group';nodes=browseList(this,group);}
+        }else{heading=group?.name??'Word group';nodes=browseList(this,group,restoreTop);}
       }else if(page==='word'){
         back=true;heading='Word details';setHeader();
         const word=kind==='personal'?this.state.words.find(w=>w.id===wordId):
@@ -114,7 +122,8 @@ const app={
       if(token!==generation)return;
       setHeader();
       main.onscroll=null; main.replaceChildren(...[nodes].flat().filter(Boolean));
-      main.scrollTop=keepScroll?oldScroll:scroll.get(location.hash)??0;
+      main.scrollTop=restoreTop;
+      renderedRoute=location.hash;
       this.renderFooter();
       this.afterRender?.();
       if(options.feedback)document.getElementById('study-feedback')?.scrollIntoView({block:'nearest'});
@@ -124,7 +133,8 @@ const app={
 function resetWorker(){worker=undefined;}
 function makeWorker(){
   const worker=new Worker('./lexicon-worker.js');
-  worker.onmessage=({data:{request,value,error}})=>{
+  worker.onmessage=({data:{request,value,error,decodeFailure}})=>{
+    if(decodeFailure){reportDecodeError(decodeFailure.path,{message:decodeFailure.error});return;}
     const task=waiting.get(request);
     if(!task)return;
     waiting.delete(request);
@@ -170,7 +180,7 @@ function searchable(queryKey,initialTotal,onInput){
   const clear=button(icon('clear_search'),()=>{input.value='';search();input.focus();},'icon clear',{'aria-label':'Clear search'});
   return {input,counter,element:el('div',{class:'search-wrap'},icon('search',21,'search-icon'),input,clear,counter)};
 }
-function browseList(app,group){
+function browseList(app,group,restoreTop){
   const id=group?.id??'all',total=group?.count??121792;
   const windowList=el('div',{class:'virtual-list'});
   let active,totalRows=0,last=-1,epoch=0,timer;
@@ -190,7 +200,7 @@ function browseList(app,group){
       if(!totalRows)windowList.replaceChildren(el('div',{class:'empty'},title('No results found')));
     }).catch(error=>{windowList.replaceChildren(muted(error.message),button('Retry',()=>query(search.input.value,search.counter)));});
   };
-  function query(text,counter){
+  function query(text,counter,top=0){
     clearTimeout(timer);
     const sequence=++epoch;
     timer=setTimeout(async()=>{
@@ -199,6 +209,8 @@ function browseList(app,group){
         if(sequence!==epoch||!windowList.isConnected)return;
         active=match.handle;totalRows=match.total;last=-1;
         counter.textContent=totalRows+' of '+total+' characters';
+        windowList.replaceChildren(el('div',{style:'height:'+(totalRows*rowHeight)+'px'}));
+        main.scrollTop=top;
         viewportRows();
       }catch(error){if(sequence===epoch)windowList.replaceChildren(muted(error.message),button('Retry',()=>query(search.input.value,search.counter)));}
     },text?100:0);
@@ -206,7 +218,7 @@ function browseList(app,group){
   const search=searchable(id,total,query);
   requestAnimationFrame(()=>{
     if(!windowList.isConnected)return;
-    query(search.input.value,search.counter);
+    query(search.input.value,search.counter,restoreTop);
     main.onscroll=viewportRows;
   });
   return [search.element,windowList];
