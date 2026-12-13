@@ -129,11 +129,37 @@ dialog::backdrop{background:#0009}
 .dialog-actions button{width:auto}
 #toast{position:fixed;top:max(56px,calc(env(safe-area-inset-top) + 52px));left:50%;transform:translateX(-50%);z-index:20;background:var(--elevated);color:var(--foreground);border-radius:9px;max-width:90vw;padding:9px 14px}
 #toast:empty{display:none}
-.offline-tip{position:fixed;z-index:10;right:max(12px,env(safe-area-inset-right));left:auto;
-  top:calc(58px + env(safe-area-inset-top));width:min(330px,calc(100vw - 24px));
-  border:1px solid var(--divider);border-radius:14px;background:var(--elevated);padding:12px}
-.offline-tip .row{justify-content:flex-end}
-.offline-tip h2{font-size:16px}
+body[data-initial-setup]{display:block;max-width:none;overflow:auto}
+body[data-initial-setup]>header,body[data-initial-setup]>footer{display:none}
+body[data-initial-setup]>main{min-height:100%;display:grid;place-items:center;
+  padding:max(24px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right))
+    max(24px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+.setup-content{width:100%;max-width:390px}
+.setup-brand{text-align:center;margin:0 0 30px}
+.setup-brand img{display:block;margin:auto;border-radius:16px}
+.setup-brand h1{font-size:28px;margin:9px 0 2px;letter-spacing:-.7px}
+.setup-card{background:var(--card);border-radius:18px;padding:20px}
+.setup-card h2{margin-bottom:10px}
+.setup-description{font-size:14px;color:var(--muted);margin-bottom:24px}
+.setup-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.setup-percent{color:var(--accent-text);font-weight:600;font-variant-numeric:tabular-nums}
+.setup-progress::-webkit-progress-value{transition:width .3s ease}
+.setup-metrics{font-variant-numeric:tabular-nums}
+.setup-stages{list-style:none;padding:17px 0 0;margin:20px 0 0;border-top:1px solid var(--divider);display:grid;gap:15px}
+.setup-stage{display:flex;align-items:center;gap:11px;font-size:14px}
+.setup-stage svg{width:20px;height:20px;flex:none}
+.setup-stage[data-state=complete] svg{color:var(--success)}
+.setup-stage[data-state=active] svg{color:var(--accent-text);animation:setup-spin 1s linear infinite}
+.setup-stage[data-state=pending]{color:var(--muted)}
+.setup-stage[data-state=failed] svg,.setup-error{color:var(--error)}
+.setup-note{margin:22px 10px 0;text-align:center}
+.setup-error{font-size:13px;margin-top:15px}
+.setup-retry{margin-top:18px}
+@keyframes setup-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){
+  .setup-stage[data-state=active] svg{animation:none}
+  .setup-progress::-webkit-progress-value{transition:none}
+}
 .offline-actions{display:grid;gap:8px;margin-top:8px}
 .ui-icon{display:inline-block;vertical-align:middle;flex-shrink:0}
 .icon{display:inline-grid;place-items:center}

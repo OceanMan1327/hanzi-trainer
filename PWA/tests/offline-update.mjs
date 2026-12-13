@@ -54,9 +54,8 @@ try{
   const page=await browser.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true});
   const button=name=>page.getByRole('button',{name,exact:true});
   await page.goto(url);
-  await button('Dismiss').click();
+  await page.getByRole('heading',{name:'Study',exact:true}).waitFor();
   await button('Settings').click();
-  await button('Download resources').click();
   await page.getByText('Ready for offline use',{exact:false}).waitFor({timeout:180000});
   assert.equal(reread,1);
   await button('Light').click();
@@ -124,6 +123,7 @@ try{
   await page.evaluate(async()=>{await window.sendUpdate();});
   await page.getByText('Ready for offline use',{exact:true}).waitFor();
   await button('Check for updates').waitFor();
+  assert.equal(await page.getByRole('heading',{name:'Preparing your app',exact:true}).count(),0);
   assert.ok(await button('Download resources').isDisabled());
   assert.equal(reread,1);
   assert.equal(await page.locator('html').getAttribute('data-theme'),'light');

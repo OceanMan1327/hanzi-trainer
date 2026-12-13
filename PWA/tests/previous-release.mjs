@@ -9,7 +9,7 @@ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE??'playwright');
 const root=resolve(fileURLToPath(new URL('../dist',import.meta.url)));
 const base='/hanzi-trainer/';
 const source=await fetch(new URL('sw.js',previous)).then(response=>response.text());
-assert.ok(source.includes('15000'),'Expected the published pre-patch worker');
+assert.ok(source.startsWith('const RELEASE='),'Expected a published Hanzi Trainer worker');
 const release=JSON.parse(source.split('\n')[0].slice('const RELEASE='.length,-1));
 const oldFiles=new Map([['sw.js',Buffer.from(source)]]);
 for(const {path} of release.resources.filter(resource=>resource.shell||resource.path.endsWith('essential_chinese.sqlite.gz'))){
@@ -45,7 +45,9 @@ try{
     await page.locator('.word-row').first().waitFor();
   };
   await page.goto(url);
-  await button('Dismiss').click();
+  await page.getByRole('heading',{name:'Study',exact:true}).waitFor();
+  const dismiss=button('Dismiss');
+  if(await dismiss.isVisible())await dismiss.click();
   await openPreset();
   assert.equal(hits,1);
   await page.locator('.word-row').first().click();
@@ -57,8 +59,9 @@ try{
   await button('Settings').click();
   updated=true;
   await button('Check for updates').click();
-  await button('Apply prepared update').click();
+  await page.getByRole('button',{name:/^Apply (?:prepared )?update$/}).click();
   await button('Download resources').waitFor();
+  assert.equal(await page.getByRole('heading',{name:'Preparing your app',exact:true}).count(),0);
   await button('Back').click();
   await openPreset();
   await page.locator('.word-row').first().click();

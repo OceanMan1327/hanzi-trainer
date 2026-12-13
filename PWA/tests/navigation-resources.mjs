@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {seedLegacy} from './legacy-fixture.mjs';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
@@ -60,9 +61,9 @@ try{
     assert.doesNotMatch(arrow.stroke,/transparent|rgba\(.*,\s*0\)/);
     return arrow.stroke;
   }
+  await seedLegacy(page,url);
   await page.goto(url);
   await heading('Study').waitFor();
-  await button('Dismiss').click();
   await button('My Words').click();
   await page.getByRole('button',{name:/Topic Vocabulary/}).click();
   await page.getByRole('button',{name:/^Essential Chinese/}).click();

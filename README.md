@@ -21,9 +21,9 @@ Open [the local app](http://127.0.0.1:4173/). To rehearse a project site, set `P
 
 ## Install on a phone
 
-Open the app on its HTTPS host. You can use Study, My Words and Dictionary as soon as the interface opens. The app downloads and verifies resources when you first use them. On Android Chrome, use the browser’s Install app option or Settings → Install. On iPhone, open the site in Safari and select Share → Add to Home Screen.
+Open the app on its HTTPS host. A new installation automatically downloads and verifies its offline bundle before opening Study, My Words and Dictionary. The setup screen shows the application, dictionary and character stages. If a download is interrupted, Retry and subsequent launches reuse verified files. On Android Chrome, use the browser’s Install app option or Settings → Install. On iPhone, open the site in Safari and select Share → Add to Home Screen.
 
-For full offline use, open **Settings → Offline resources → Download resources**. The complete package is about **39.5 MB**, with credit for already cached resources. You can use the app while it downloads. Select the same button again after an interruption to fetch the remaining resources. **Check offline resources** verifies the saved files locally. Once Settings reports **Ready for offline use**, every bundled group, entry and stroke is available without the host. Personal data is stored per browser and site. Use Settings → Backup & Restore before moving to another browser or host.
+The initial bundle is about **39.5 MB**. The completion record is stored separately from vocabulary and from the versioned resource cache. Existing installations are migrated using saved application data or a previous offline-readiness record. Later launches and updates open the app directly. Use **Settings → Offline resources → Download resources** to repair missing files, or **Check offline resources** for a local integrity check. Personal data is stored per browser and site. Use Settings → Backup & Restore before moving to another browser or host.
 
 ## Backups and updates
 

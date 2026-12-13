@@ -13,7 +13,7 @@ function record(item){
   if(diagnostics.length>150)diagnostics.shift();
 }
 let downloaded=0, networkTime=0, hashTime=0, cacheTime=0, requests=0;
-let job, state='idle';
+let job, verification, checkingPath, state='idle';
 
 const measured=async(action,record)=>{
   const start=performance.now();
@@ -41,7 +41,7 @@ function ensure(resource,background=false){
     if(!background)existing.foreground=true;
     return existing.task.then(file=>file.clone());
   }
-  const transfer={foreground:!background,controller:new AbortController()};
+  const transfer={foreground:!background,controller:new AbortController(),received:0};
   transfer.task=(async()=>{
     let cache,file,details;
     const cacheDetails={url,type:resource.stage,expectedBytes:resource.bytes,attempt:0,stage:'cache'};
@@ -60,10 +60,10 @@ function ensure(resource,background=false){
     }catch(error){record({...cacheDetails,error:error.message,cache:'read failed'});}
     if(!file){
       const onFailure=attempt=>{
-        record(attempt);requests++;networkTime+=attempt.durationMs;
+        record(attempt);requests++;networkTime+=attempt.durationMs;transfer.received=0;
       };
       ({file,details}=await transferTrainerResource(resource,url,{signal:transfer.controller.signal,
-        background:!transfer.foreground,record:onFailure,progress:bytes=>{downloaded+=bytes;}}));
+        background:!transfer.foreground,record:onFailure,progress:bytes=>{downloaded+=bytes;transfer.received+=bytes;}}));
       requests++;networkTime+=details.durationMs;hashTime+=details.hashMs??0;
     }
     try{
@@ -106,6 +106,15 @@ function reconcile(){
   }
   return reconciliation;
 }
+function resourceGroup(path){
+  if(path.startsWith('data/lexicon/')||path.startsWith('vendor/'))return 'dictionary';
+  if(path.startsWith('data/stroke-order/')||path.startsWith('data/character-breakdown/'))return 'characters';
+  return 'application';
+}
+function verifyOffline(){
+  verification??=status(true).finally(()=>{verification=undefined;checkingPath=undefined;});
+  return verification;
+}
 async function status(verify=false){
   await reconcile();
   const cache=await caches.open(cacheName);
@@ -113,11 +122,18 @@ async function status(verify=false){
   let loaded=0;const items=[];
   for(const [url,resource] of resources){
     let present=saved.has(url);
-    if(present&&verify&&!await valid(await cache.match(url),resource)){
-      await cache.delete(url);failures.add(resource.path);present=false;
+    if(present&&verify){
+      checkingPath=url;
+      if(!await valid(await cache.match(url),resource)){
+        await cache.delete(url);failures.add(resource.path);present=false;
+      }
     }
     if(present)loaded+=resource.bytes;
-    items.push({path:resource.path,stage:resource.stage,status:present?'Saved':inFlight.has(url)?'Downloading':failures.has(resource.path)?'Failed':'Not downloaded'});
+    const transfer=inFlight.get(url);
+    items.push({path:resource.path,stage:resource.stage,group:resourceGroup(resource.path),bytes:resource.bytes,
+      received:present?resource.bytes:Math.min(resource.bytes,transfer?.received??0),
+      status:!verify&&checkingPath===url?'Verifying':present?'Saved':transfer?
+        (transfer.received>=resource.bytes?'Verifying':'Downloading'):failures.has(resource.path)?'Failed':'Not downloaded'});
   }
   let previousReady=false;
   if(loaded<total){
@@ -140,8 +156,10 @@ function download(){
   if(job||state==='downloading')return;
   state='downloading';
   job=(async()=>{
-    const snapshot=await status(true);
-    const remaining=snapshot.items.filter(item=>item.status!=='Saved').map(item=>resources.get(key(item.path)));
+    const snapshot=await verifyOffline();
+    const groups=['application','dictionary','characters'];
+    const remaining=snapshot.items.filter(item=>item.status!=='Saved')
+      .sort((a,b)=>groups.indexOf(a.group)-groups.indexOf(b.group)).map(item=>resources.get(key(item.path)));
     let position=0, consecutiveFailures=0, limit=2;
     async function consume(lane){
       while(state==='downloading'&&lane<limit&&position<remaining.length){
@@ -210,7 +228,7 @@ self.addEventListener('message',event=>{
       cache:{name:cacheName,state,verifiedBytes:info.loaded??null,ready:info.ready??false,error:info.cacheError??null},
       attempts:[...diagnostics],
     })));break;
-    case 'VERIFY':reply(status(true));break;
+    case 'VERIFY':reply(verifyOffline());break;
     case 'STATUS':reply(status());break;
   }
 });

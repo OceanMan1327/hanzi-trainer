@@ -10,6 +10,26 @@ export async function openStore(name='hanzi-trainer') {
   request.onupgradeneeded=()=>request.result.createObjectStore('trainer');
   const db=await requestResult(request);
   return {
+    async setupState(){
+      const store=db.transaction('trainer').objectStore('trainer');
+      const [marker,data]=await Promise.all([
+        requestResult(store.get('initialSetup')),requestResult(store.get('data')),
+      ]);
+      if(marker==='pending'||marker==='complete')return marker;
+      return data?.version===1&&data.settings&&Array.isArray(data.words)?'legacy':'new';
+    },
+    setSetup(state){
+      return new Promise((resolve,reject)=>{
+        const tx=db.transaction('trainer','readwrite');
+        const store=tx.objectStore('trainer');
+        const previous=store.get('initialSetup');
+        previous.onsuccess=()=>{
+          if(previous.result!=='complete')store.put(state,'initialSetup');
+        };
+        tx.oncomplete=resolve;
+        tx.onabort=()=>reject(tx.error??Error('Could not save setup progress.'));
+      });
+    },
     load:async()=>await requestResult(db.transaction('trainer').objectStore('trainer').get('data'))??initial(),
     update:change=>new Promise((resolve,reject)=>{
       const tx=db.transaction('trainer','readwrite'), store=tx.objectStore('trainer');

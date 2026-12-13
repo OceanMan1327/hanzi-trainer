@@ -1,5 +1,17 @@
 # Hanzi Trainer PWA test report
 
+## First Launch Offline Initialization
+
+Production build `6a224daf8d6a38ec` contains 235 verified offline resources totaling 39,475,859 bytes. Compared the supplied HTML reference and the production screen in Chromium at 393 CSS pixels. The implementation uses the existing launcher icon, follows the system theme during setup, and honors reduced motion. The resource stages, byte count, percentage and throughput come from worker state.
+
+- **Clean installation.** Verified that a direct Dictionary route remained behind setup. Downloading began automatically. The three stage indicators followed the resources, and 100% transferred kept the app gated through a delayed final integrity check. Completion opened the original route automatically.
+- **Interruption and retry.** Closed a page during the download, reopened at the saved progress, and observed the dictionary stage fail under repeated HTTP 503. Retry fetched the missing file without repeating successful data requests. After completion the app reopened with the host blocked and browser offline, and a missing resource remained repairable in Settings.
+- **Migration.** The version-independent `initialSetup` IndexedDB record uses pending and complete states. A seeded prior installation with a personal word, mnemonic, selected theme and active draft opened immediately and preserved its data. Also tested upgrading the actual published pre-patch worker `4871cf5509df274a`. The update retained a personal word and reused its verified entry shard.
+- **Updates after setup.** Two consecutive updates in Chromium used the existing Settings flow. A shell update retained full offline readiness, and an update with a new data file counted only the missing file. Update preparation failure, retry, the active Study guard and resource repair passed. Setup remained outside those update paths.
+- Nine unit tests passed. Browser regressions covered hybrid behavior for existing installs, Hanzi rendering, navigation, stroke playback, slow resource transfers, and backup restore under the Pages subpath. Physical Android, iOS, installed mode and access from China were not verified in this round.
+
+Run `node tests/initial-setup.mjs` after building, with the Chromium and Playwright environment variables below.
+
 ## UI polish and update management
 
 Production build `fbd1fdcd5942041a` contains 235 resources and was tested under `/hanzi-trainer/`.

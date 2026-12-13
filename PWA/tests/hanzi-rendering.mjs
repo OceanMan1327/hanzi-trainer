@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {seedLegacy} from './legacy-fixture.mjs';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {extname,resolve,sep} from 'node:path';
@@ -84,9 +85,9 @@ async function run(development){
       assert.deepEqual(await toneClasses(page.locator('.headword .pinyin')),expectedPinyin);
       await clean();
     }
+    await seedLegacy(page,host.url);
     await page.goto(host.url);
     await heading('Study').waitFor();
-    if(!development)await button('Dismiss').click();
     await button('Settings').click();
     await page.getByRole('radio',{name:'Hanzi & Pinyin',exact:true}).check();
     await page.locator('.headword .hanzi .tone-1').waitFor();

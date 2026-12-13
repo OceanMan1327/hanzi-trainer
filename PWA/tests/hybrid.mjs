@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {seedLegacy} from './legacy-fixture.mjs';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
@@ -53,6 +54,7 @@ async function benchmark(root,hybrid,replay=false){
   const tab=await context();
   try{
     const page=await tab.newPage();
+    if(hybrid)await seedLegacy(page,host.url);
     const start=performance.now();
     await page.goto(host.url);
     await heading(page,'Study').waitFor({timeout:180000});
@@ -60,7 +62,7 @@ async function benchmark(root,hybrid,replay=false){
     await page.waitForFunction(()=>navigator.serviceWorker.controller);
     const firstUse=metrics(host.traffic.slice());
     if(hybrid){
-      await button(page,'Open Settings').click();
+      await button(page,'Settings').click();
       await button(page,'Download resources').click();
     }else await button(page,'Settings').click();
     await page.getByText('Ready for offline use',{exact:false}).waitFor({timeout:180000});
@@ -154,12 +156,11 @@ async function functional(){
     let page=await tab.newPage();
     const errors=[];
     page.on('pageerror',error=>errors.push(error.message));
+    await seedLegacy(page,host.url);
     await page.goto(host.url);
     await heading(page,'Study').waitFor();
-    await button(page,'Dismiss').waitFor();
     assert.equal(host.traffic.filter(row=>row.path.startsWith('data/')).length,0);
     assert.ok(await page.locator('.category svg path').count()>=8);
-    await button(page,'Dismiss').click();
     await page.reload();
     await heading(page,'Study').waitFor();
     assert.equal(await button(page,'Dismiss').count(),0);

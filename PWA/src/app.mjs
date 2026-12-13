@@ -5,6 +5,7 @@ import {wordRow,wordDetails,wordEditor,breakdownPanels} from './word-ui.mjs';
 import {groupList,renderStudy,keyboard} from './study-ui.mjs';
 import {renderSettings,licenseList,licenseDetails} from './settings-ui.mjs';
 import {startOffline,waitForController,reportDecodeError} from './offline.mjs';
+import {createInitialSetup} from './initial-setup.mjs';
 import groups from '../data/lexicon/groups.json';
 import {icon} from './icons.mjs';
 const main=document.querySelector('main'), header=document.querySelector('header'), bottom=document.querySelector('footer');
@@ -13,7 +14,7 @@ const tabs=[['study','学','Study'],['my-words','词','My Words'],['dictionary',
 const route=()=>(location.hash.slice(1)||'study').split('/').map(decodeURIComponent);
 let database,worker,loaded=false,refreshing=false,generation=0,request=0,toastTimer,studyStart=0;
 const waiting=new Map(), queries=new Map(), scroll=new Map();
-let renderedRoute;
+let renderedRoute,stopSetupTheme;
 history.scrollRestoration='manual';
 const app={
   state:null, groups, knownKeys:new Map(), completed:null, studyExpanded:null, wordsExpanded:new Set(),
@@ -282,7 +283,45 @@ async function run(){
   try{
     database=await openStore();
     app.state=await database.load();
-
+    document.documentElement.dataset.theme=app.state.settings.theme;
+    const previous=await database.setupState();
+    if(previous==='complete'||previous==='legacy'){
+      if(previous==='legacy')await database.setSetup('complete');
+      await openApp();
+      void startOffline().catch(()=>{});
+      return;
+    }
+    const setup=createInitialSetup(async()=>{
+      const status=await startOffline();
+      if(!status)throw Error('Offline support is unavailable');
+      const marker=await database.setupState();
+      if(marker==='complete'||marker==='new'&&(status.ready||status.previousReady)){
+        await database.setSetup('complete');
+        await openApp();
+        return;
+      }
+      await database.setSetup('pending');
+      return status;
+    },async()=>{
+      await database.setSetup('complete');
+      await openApp();
+    });
+    document.body.dataset.initialSetup='';
+    const preferredTheme=matchMedia('(prefers-color-scheme: light)');
+    const syncSetupTheme=()=>{document.documentElement.dataset.theme=preferredTheme.matches?'light':'dark';};
+    syncSetupTheme();
+    preferredTheme.addEventListener('change',syncSetupTheme);
+    stopSetupTheme=()=>preferredTheme.removeEventListener('change',syncSetupTheme);
+    main.replaceChildren(setup.screen);
+    void setup.begin();
+  }catch(error){main.replaceChildren(panel(title('Couldn’t open Hanzi Trainer'),muted(error.message),button('Retry',run)));}
+  finally{refreshing=false;}
+}
+async function openApp(){
+    app.state=await database.load();
+    stopSetupTheme?.();
+    stopSetupTheme=undefined;
+    delete document.body.dataset.initialSetup;
     if(app.state.settings.group!=='my_group'&&!app.groups.groups.some(g=>g.id===app.state.settings.group))
       app.state=await database.update(s=>{s.settings.group='my_group';});
     document.documentElement.dataset.theme=app.state.settings.theme;
@@ -293,25 +332,5 @@ async function run(){
       return render(...args);
     };
     loaded=true;app.render();
-  }catch(error){main.replaceChildren(panel(title('Couldn’t open Hanzi Trainer'),muted(error.message),button('Retry',run)));}
-  finally{refreshing=false;}
 }
-const startup=run();
-startOffline().then(async status=>{
-  await startup;
-  if(!app.state||!status||app.state.settings.offlineTipShown)return;
-  let show=false;
-  await app.update(state=>{
-    show=!state.settings.offlineTipShown&&!status.ready&&!status.previousReady;
-    state.settings.offlineTipShown=true;
-  },false);
-  if(!show)return;
-  const recommendation=el('aside',{class:'offline-tip','aria-label':'Offline resources'},
-    title('Offline resources'),
-    muted('For the best experience, we recommend downloading offline resources in Settings. This allows you to use Hanzi Trainer without an internet connection.'),
-    el('div',{class:'row'},
-      button('Open Settings',()=>{recommendation.remove();app.go('settings/offline');},'text'),
-      button('Dismiss',()=>recommendation.remove(),'text')));
-  document.body.append(recommendation);
-}).catch(()=>{});
-
+void run();

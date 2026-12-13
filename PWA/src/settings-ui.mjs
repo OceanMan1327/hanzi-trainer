@@ -159,11 +159,7 @@ export function renderSettings(app){
           }
           if(!await confirmAction('Restore backup?','This replaces local words, settings and progress with the selected backup.','Restore'))return;
           app.completed=null;
-          await app.update(state=>{
-            const offlineTipShown=state.settings.offlineTipShown;
-            Object.assign(state,restored);
-            state.settings.offlineTipShown=offlineTipShown;
-          },false);
+          await app.update(state=>Object.assign(state,restored),false);
           app.go('study');
           app.notify('Backup restored.');
         }catch(error){app.notify(error.message);}

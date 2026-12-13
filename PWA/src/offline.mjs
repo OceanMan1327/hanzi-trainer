@@ -18,6 +18,8 @@ export function requestStorage(){
 }
 export async function startOffline(){
   if(!navigator.serviceWorker)return;
+  if(registration&&!registration.installing&&registration.active)return offlineCheck();
+  const previous=registration;
   registration=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
   function watch(worker){
     if(!worker||!navigator.serviceWorker.controller)return;
@@ -32,11 +34,28 @@ export async function startOffline(){
     sync();
   }
   watch(registration.installing);
-  registration.addEventListener('updatefound',()=>watch(registration.installing));
+  if(registration!==previous)registration.addEventListener('updatefound',()=>watch(registration.installing));
   if(registration.waiting)update('ready');
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+  if(registration!==previous)navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(updateState.phase!=='applying'&&navigator.serviceWorker.controller)update('idle');
   });
+  const installing=registration.installing;
+  if(!navigator.serviceWorker.controller&&installing){
+    await new Promise((resolve,reject)=>{
+      function finish(error){
+        clearTimeout(timer);
+        installing.removeEventListener('statechange',changed);
+        if(error)reject(error);else resolve();
+      }
+      function changed(){
+        if(installing.state==='redundant')finish(Error('Could not prepare offline support.'));
+        else if(installing.state==='activated')finish();
+      }
+      const timer=setTimeout(()=>finish(Error('Offline support is still preparing.')),75000);
+      installing.addEventListener('statechange',changed);
+      changed();
+    });
+  }
   return offlineCheck();
 }
 export async function waitForController(){
