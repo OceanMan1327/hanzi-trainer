@@ -1,5 +1,18 @@
 # Hanzi Trainer PWA test report
 
+## Hanzi rendering fix
+
+Production build `82e1bf71a932f887` was verified on 2026-12-13. Before the fix, the shared tone formatter returned a nested array for each colored span. The initial renderer flattened those arrays. Word Details and the Study pronunciation redraw passed each inner array directly to `replaceChildren`, which converted it to text. A Chromium reproduction produced the reported `,[object HTMLSpanElement]` for both 爱 and 愛.
+
+The formatter now builds a DOM fragment, and both initial rendering and redraw insert nodes directly. Uncolored content uses text nodes. The same renderer supplies Dictionary and group previews, Word Details, Study and Settings. Character Breakdown, mnemonic dialogs and the editor were checked for visible technical values and width regressions.
+
+- The Chromium regression passed with Vite development modules online and with the production bundle under `/hanzi-trainer/` both online and offline.
+- It verified 爱 / 愛 / ài, 学习 / 學習 / xué xí, 汉语 / 漢語 / Hàn yǔ, 谢谢 / 謝謝 / xiè xie, 好 with two different tones, and 行 with three source readings that share tone 2. It checked neutral tone color, preferred pronunciation persistence, automatic reset and Study redraw.
+- Light and dark themes passed at 320 CSS pixels. A long personal headword, unbroken English definition and mnemonic wrapped within the screen. The mnemonic’s HTML-looking text rendered literally.
+- All nine unit tests passed.
+
+From `PWA/`, build with `npm run build` and run `node tests/hanzi-rendering.mjs` with the Chromium and Playwright environment variables below. Android, dictionary assets, storage schema and tone rules were outside the patch.
+
 ## Navigation, Stroke Order and resource loading patch
 
 Production release `d3fd7ab610bed379` contains 235 verified offline resources totaling 39,467,944 bytes. The separately generated public `resource-manifest.json` is available for troubleshooting.

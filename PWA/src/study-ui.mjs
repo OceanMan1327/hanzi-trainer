@@ -105,7 +105,7 @@ export async function renderStudy(app,{autofocus=false}={}) {
   const outcome=el('div',{class:'panel '+revealed,id:'study-feedback'},el('h3',{},label),
     revealed==='skipped'?muted('No answer submitted'):[muted('Your answer'),el('div',{class:'row answer-value'},
       el('span',{class:'grow'},session.answer),el('span',{'aria-hidden':'true'},revealed==='correct'?'✓':'✕'))]);
-  return [top,card,outcome,readingPanel(app,word,()=>hanzi.replaceChildren(...showHanzi(app,word))),
+  return [top,card,outcome,readingPanel(app,word,()=>hanzi.replaceChildren(showHanzi(app,word))),
     breakdownPanels(app,word,true),personalMnemonic(app,word),button('Continue',async()=>{
       await app.update(state=>{
         if(state.session?.id!==session.id||current(state.session)!==word.id)return;

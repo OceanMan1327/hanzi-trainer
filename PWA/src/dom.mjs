@@ -15,13 +15,15 @@ export const panel=(...children)=>el('section',{class:'panel'},children);
 export const title=text=>el('h2',{},text);
 export const muted=text=>el('p',{class:'muted'},text);
 export function formatSpans(text,spans) {
+  const fragment=document.createDocumentFragment();
   let offset=0;
-  const nodes=spans.map(({start,end,tone})=>{
-    const nodes=[text.slice(offset,start),el('span',{class:'tone-'+tone},text.slice(start,end))];
+  for(const {start,end,tone} of spans){
+    if(offset<start)fragment.append(text.slice(offset,start));
+    fragment.append(el('span',{class:'tone-'+tone},text.slice(start,end)));
     offset=end;
-    return nodes;
-  });
-  return [...nodes,text.slice(offset)];
+  }
+  if(offset<text.length)fragment.append(text.slice(offset));
+  return fragment;
 }
 export function dialog(title,content,actions,leading){
   const heading=el('h2',{},title);

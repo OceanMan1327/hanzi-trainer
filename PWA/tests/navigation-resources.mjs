@@ -94,6 +94,7 @@ try{
   const scrollTop=await page.locator('main').evaluate(el=>el.scrollTop);
   assert.ok(scrollTop>500);
   await page.locator('.word-row').nth(10).click();
+  await page.locator('.headword .hanzi').waitFor();
   await checkBack();
   await back().click();
   await page.waitForFunction(previous=>Math.abs(document.querySelector('main').scrollTop-previous)<1,scrollTop);

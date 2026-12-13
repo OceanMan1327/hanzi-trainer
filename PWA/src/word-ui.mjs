@@ -17,10 +17,11 @@ export function showHanzi(app,word,{size=word.chinese,reveal=true}={}){
   const preferred=app.state.preferred[dictionaryId(word)];
   const pinyin=word.pinyin??joinReadings(word);
   return reveal&&['hanzi','both'].includes(settings.tones)?
-    formatSpans(size,hanziSpans(word.chinese,pinyin,preferred).filter(span=>span.end<=(size.endsWith('…')?size.length-1:size.length))):[size];
+    formatSpans(size,hanziSpans(word.chinese,pinyin,preferred).filter(span=>span.end<=(size.endsWith('…')?size.length-1:size.length))):
+    document.createTextNode(size);
 }
 export const showPinyin=(app,text)=>['pinyin','both'].includes(app.state.settings.tones)
-  ?formatSpans(text,pinyinSpans(text)):[text];
+  ?formatSpans(text,pinyinSpans(text)):document.createTextNode(text);
 export function wordRow(app,word,onOpen){
   const pinyin=word.pinyin??joinReadings(word);
   const english=word.english??word.readings.flatMap(r=>r.definitions).join('; ');
@@ -77,15 +78,15 @@ export function readingPanel(app,word,changed){
   return block;
 }
 export function wordDetails(app,word){
-  const glyph=el('div',{class:'hanzi',lang:'zh'},showHanzi(app,word));
-  const traditional=word.traditional?.length?el('p',{class:'muted'}):null;
+  const glyph=el('div',{class:'hanzi',lang:'zh'});
+  const traditional=word.traditional?.length?el('p',{class:'muted traditional'}):null;
   const redraw=()=>{
-    glyph.replaceChildren(...showHanzi(app,word));
+    glyph.replaceChildren(showHanzi(app,word));
     traditional?.replaceChildren('Traditional  ',...word.traditional.flatMap((form,index)=>[
-      ...(index?[' / ']:[]),...showHanzi(app,{...word,chinese:form}),
+      ...(index?[' / ']:[]),el('span',{lang:'zh'},showHanzi(app,{...word,chinese:form})),
     ]));
   };
-  if(traditional)redraw();
+  redraw();
   const sections=[el('div',{class:'panel headword'},glyph,
     el('div',{class:'pinyin'},showPinyin(app,joinReadings(word))),
     traditional),
@@ -132,7 +133,7 @@ export function breakdownPanels(app,word,compact){
       }
       const note=compact&&mnemonics.characters[ch]?muted(mnemonics.characters[ch]):null;
       cards.push(compact?panel(picture,info,note):el('details',{open:index===0,class:'panel'},
-        el('summary',{},el('strong',{lang:'zh'},ch),entry.pinyin?.[0]??'',muted(first(entry.definition)),
+        el('summary',{},el('strong',{lang:'zh'},ch),el('span',{},entry.pinyin?.[0]??''),muted(first(entry.definition)),
           entry.matches?.length?muted(entry.matches.length+' strokes'):null,icon('word_chevron',18,'summary-chevron')),picture,info,note));
     }
     const hints=compact?[]:[...new Set(chars)].flatMap(ch=>mnemonics.characters[ch]?[muted(ch+' · '+mnemonics.characters[ch])]:[]);
@@ -261,8 +262,8 @@ export function wordEditor(app,word){
   const message=muted('');
   function add(reading={}){
     const pinyin=pinyinField(reading.pinyin??''),english=el('textarea',{rows:2,value:reading.definitions?.join('; ')??''});
-    const accents=el('div',{class:'row',hidden:true,'aria-label':'Pinyin tone marks'});
-    const vowels=el('div',{class:'row','aria-label':'Pinyin vowels'},Object.keys(tones).map(vowel=>
+    const accents=el('div',{class:'row editor-tone-keys',hidden:true,'aria-label':'Pinyin tone marks'});
+    const vowels=el('div',{class:'row editor-tone-keys','aria-label':'Pinyin vowels'},Object.keys(tones).map(vowel=>
       button(vowel,()=>{
         accents.hidden=false;
         accents.replaceChildren(...[...tones[vowel]].map((mark,index)=>button(mark,()=>{
