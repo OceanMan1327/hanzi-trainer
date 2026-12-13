@@ -39,7 +39,7 @@ try{
   for(const icon of manifest.icons)assert.equal((await page.request.get(new URL(icon.src,resolvedManifest).href)).status(),200);
   await button('Dismiss').click();
   await button('Settings').click();
-  await button('Download offline resources').click();
+  await button('Download resources').click();
   await page.getByText('Ready for offline use',{exact:false}).waitFor({timeout:180000});
   await button('Light').click();
   await page.getByText('Hanzi & Pinyin',{exact:true}).click();

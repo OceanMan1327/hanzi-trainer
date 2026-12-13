@@ -19,7 +19,12 @@ const measured=async(action,record)=>{
   const start=performance.now();
   try{return await action();}finally{record(performance.now()-start);}
 };
-const oldCaches=async()=> (await caches.keys()).filter(name=>name.startsWith(prefix)&&name!==cacheName).reverse();
+async function oldCaches(){
+  // Cache Storage lists caches in creation order. A newer staging cache belongs to a waiting worker.
+  const versions=(await caches.keys()).filter(name=>name.startsWith(prefix));
+  const current=versions.indexOf(cacheName);
+  return current<0?[]:versions.slice(0,current).reverse();
+}
 async function valid(response,resource){
   if(!response?.ok)return false;
   return measured(async()=>{
@@ -76,7 +81,33 @@ function ensure(resource,background=false){
   inFlight.set(url,transfer);
   return transfer.task.then(file=>file.clone());
 }
+let reconciliation;
+function reconcile(){
+  if(!reconciliation){
+    reconciliation=(async()=>{
+      const cache=await caches.open(cacheName);
+      const marker=key('__offline_reconciled__');
+      if(await cache.match(marker))return;
+      const previous=await oldCaches();
+      if(previous.length){
+        const saved=new Set((await cache.keys()).map(request=>request.url));
+        for(const [url,resource] of resources){
+          if(saved.has(url))continue;
+          for(const name of previous){
+            const candidate=await caches.match(url,{cacheName:name});
+            if(!await valid(candidate,resource))continue;
+            if(!inFlight.has(url)&&!await cache.match(url))await cache.put(url,candidate);
+            break;
+          }
+        }
+      }
+      await cache.put(marker,new Response('checked'));
+    })().catch(error=>{reconciliation=undefined;throw error;});
+  }
+  return reconciliation;
+}
 async function status(verify=false){
+  await reconcile();
   const cache=await caches.open(cacheName);
   const saved=new Set((await cache.keys()).map(request=>request.url));
   let loaded=0;const items=[];
@@ -96,6 +127,7 @@ async function status(verify=false){
     }
   }else if(!await cache.match(key('__offline_ready__'))){
     await cache.put(key('__offline_ready__'),new Response(RELEASE.version));
+    for(const name of await oldCaches())await caches.delete(name);
   }
   return {type:'offline-status',version:RELEASE.version,ready:loaded===total,previousReady,state,loaded,total,items,
     downloaded,requests,networkTime,hashTime,cacheTime};
@@ -108,9 +140,8 @@ function download(){
   if(job||state==='downloading')return;
   state='downloading';
   job=(async()=>{
-    const cache=await caches.open(cacheName);
-    const saved=new Set((await cache.keys()).map(request=>request.url));
-    const remaining=RELEASE.resources.filter(resource=>!saved.has(key(resource.path)));
+    const snapshot=await status(true);
+    const remaining=snapshot.items.filter(item=>item.status!=='Saved').map(item=>resources.get(key(item.path)));
     let position=0, consecutiveFailures=0, limit=2;
     async function consume(lane){
       while(state==='downloading'&&lane<limit&&position<remaining.length){
@@ -123,10 +154,6 @@ function download(){
     }
     await Promise.all([consume(0),consume(1)]);
     if(state==='downloading')state='idle';
-    const result=await status();
-    if(result.ready){
-      for(const name of await oldCaches())await caches.delete(name);
-    }
     await notify();
   })().finally(()=>{job=undefined;});
   return job;

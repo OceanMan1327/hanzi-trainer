@@ -1,6 +1,6 @@
 import {el,button,title,muted,panel,download,pickFile,confirmAction} from './dom.mjs';
 import {showHanzi,showPinyin} from './word-ui.mjs';
-import {installApp,offlineCheck,offlineCommand,checkUpdate,applyUpdate,requestStorage,fetchResource} from './offline.mjs';
+import {installApp,offlineCheck,offlineCommand,checkUpdate,applyUpdate,updateEvents,updateState,requestStorage,fetchResource} from './offline.mjs';
 import {icon} from './icons.mjs';
 import {writeBackup,readBackup} from './storage.mjs';
 export const bytes=size=>new Intl.NumberFormat('en',{maximumFractionDigits:1}).format((size??0)/1048576)+' MB';
@@ -27,84 +27,96 @@ export async function licenseDetails(index){
   }
   return panel(title(name),output);
 }
-function offlineResources(app){
-  const label=muted('');
-  const stage=muted('');
+function offlineResources(){
+  const label=muted('Checking saved resources…');
+  label.setAttribute('role','status');
   const transfer=muted('');
   const progress=el('progress',{value:0,max:1,'aria-label':'Offline download progress'});
-  const list=el('ul',{class:'resource-list'});
-  const files=el('details',{},el('summary',{},'Resource status'),list);
-  let sample, busy=false, latest;
-  const updateList=()=>{
-    if(!files.open||!latest)return;
-    list.replaceChildren(...latest.items.map(item=>el('li',{},el('span',{},item.path),el('strong',{},item.status))));
-  };
-  files.addEventListener('toggle',updateList);
-  const control=(name,action)=>button(name,async()=>{
-    busy=true;
-    try{show(await action());}
-    catch(error){label.textContent=error.message;}
-    finally{busy=false;}
-  },'text');
-  const start=control('Download offline resources',()=>{
+  let current,operation,revision=0,error='';
+  function show(){
+    const downloading=operation==='download'||current?.state==='downloading';
+    const checking=operation==='check';
+    const ready=current?.ready===true;
+    label.textContent=downloading?'Downloading resources…':checking?'Checking offline resources…':
+      error||(ready?'Ready for offline use':current?'Available to download':'Checking saved resources…');
+    if(current){
+      const total=Number.isFinite(current.total)?Math.max(0,current.total):0;
+      const loaded=Number.isFinite(current.loaded)?Math.max(0,Math.min(current.loaded,total)):0;
+      progress.max=total||1;
+      progress.value=loaded;
+      const percent=total?Math.floor(100*loaded/total):0;
+      transfer.textContent=bytes(loaded)+' / '+bytes(total)+' · '+percent+'%';
+    }
+    start.disabled=!current||ready||downloading||checking;
+    check.disabled=downloading||checking;
+  }
+  async function act(kind,action){
+    if(operation)return;
+    ++revision;operation=kind;error='';show();
+    try{current=await action();}
+    catch{error=kind==='download'?'Could not start the download. Try again.':'Could not check offline resources. Try again.';}
+    finally{operation=null;show();}
+  }
+  const start=button('Download resources',()=>act('download',()=>{
     requestStorage();
     return offlineCommand('DOWNLOAD');
-  });
-  const pause=control('Pause',()=>offlineCommand('PAUSE'));
-  const resume=control('Resume',()=>offlineCommand('DOWNLOAD'));
-  const cancel=control('Cancel',()=>offlineCommand('CANCEL'));
-  const retry=control('Retry failed downloads',()=>offlineCommand('DOWNLOAD'));
-  const check=control('Check offline resources',()=>offlineCheck(true));
-  const diagnostics=button('Copy diagnostics',()=>copyDiagnostics(app),'text');
-  const card=panel(title('Offline resources'),label,progress,stage,transfer,
-    el('div',{class:'offline-actions'},start,pause,resume,cancel,retry,check,diagnostics),files);
+  }),'secondary');
+  const check=button('Check offline resources',()=>act('check',()=>offlineCheck(true)),'secondary');
+  const card=panel(title('Offline resources'),label,progress,transfer,el('div',{class:'offline-actions'},start,check));
   card.id='offline-resources';
-  function show(info){
-    latest=info;
-    const active=info.state==='downloading', paused=info.state==='paused';
-    const failed=info.items.filter(item=>item.status==='Failed').length;
-    const stages=[...new Set(info.items.filter(item=>item.status==='Downloading').map(item=>item.stage))];
-    const now=performance.now();
-    const speed=sample&&now>sample.time?Math.max(0,(info.downloaded-sample.bytes)*1000/(now-sample.time)):0;
-    sample={time:now,bytes:info.downloaded};
-    label.textContent=info.ready?'Ready for offline use · '+info.version:paused?'Paused':failed?failed+' resources could not be downloaded':'Available to download';
-    progress.max=info.total||1;progress.value=info.loaded;
-    stage.textContent=stages.join(' · ')||(!info.ready&&active?'Checking local resources':'');
-    transfer.textContent=bytes(info.loaded)+' / '+bytes(info.total)+' · '+Math.floor(100*info.loaded/(info.total||1))+'%'+
-      (active?' · '+Math.round(speed/1024)+' KiB/s':'');
-    start.hidden=active||paused||info.ready;
-    pause.hidden=!active;resume.hidden=!paused;cancel.hidden=!active&&!paused;retry.hidden=!failed||active||paused;
-    updateList();
-  }
-  for(const action of [pause,resume,cancel,retry])action.hidden=true;
+  show();
   const refresh=async()=>{
     if(!card.isConnected)return;
-    try{if(!busy){const info=await offlineCheck();if(!busy)show(info);}}
-    catch(error){label.textContent=error.message;}
-    finally{if(card.isConnected)setTimeout(refresh,850);}
+    const token=revision;
+    try{
+      if(!operation){
+        const info=await offlineCheck();
+        if(token===revision&&!operation){
+          const wasDownloading=current?.state==='downloading';
+          current=info;
+          if(error==='Offline resources are temporarily unavailable.')error='';
+          if(!info.ready&&(info.state==='paused'||wasDownloading&&info.state==='idle'&&info.items.some(item=>item.status==='Failed')))
+            error='Download incomplete. Try again to get the remaining resources.';
+          else if(info.ready)error='';
+          show();
+        }
+      }
+    }catch{
+      if(token===revision&&!operation){error='Offline resources are temporarily unavailable.';show();}
+    }finally{if(card.isConnected)setTimeout(refresh,650);}
   };
   requestAnimationFrame(refresh);
   return card;
 }
-async function copyDiagnostics(app){
-  let report;
-  try{report=await offlineCommand('DIAGNOSTICS');}
-  catch(error){report={error:error.message};}
-  if(!report?.workerVersion&&!report?.error)report={error:'The active service worker has no diagnostics yet. Apply the prepared update and reopen Settings.'};
-  const page=new URL(location.href);
-  page.hash='';page.search='';
-  const text=JSON.stringify({appVersion:'2.6.2',address:page.href,...report},null,2);
-  try{
-    await navigator.clipboard.writeText(text);
-    app.notify('Diagnostics copied.');
-  }catch{
-    const field=el('textarea',{readonly:true,rows:12,value:text,'aria-label':'Resource diagnostics'});
-    const dialog=el('dialog',{},title('Resource diagnostics'),field,
-      button('Close',()=>dialog.close(),'text'));
-    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
-    document.body.append(dialog);dialog.showModal();field.select();
-  }
+
+let updateView;
+updateEvents.addEventListener('change',()=>updateView?.());
+function updatesPanel(app){
+  const labels={idle:'Check for updates',checking:'Checking for updates...',preparing:'Preparing update...',
+    ready:'Apply update',applying:'Applying update...'};
+  const action=button('',()=>{
+    if(updateState.phase==='idle'){checkUpdate();return;}
+    if(app.state.session||document.querySelector('dialog[open]')){
+      app.notify('Finish the current Study session or close the editor before applying the update.');
+      return;
+    }
+    applyUpdate();
+  });
+  const progress=el('progress',{hidden:true,'aria-label':'Update preparation'});
+  const message=muted('');
+  message.setAttribute('role','status');
+  updateView=()=>{
+    const {phase,message:notice}=updateState;
+    action.textContent=labels[phase];
+    action.disabled=phase!=='idle'&&phase!=='ready';
+    action.className=phase==='ready'?'primary':'secondary';
+    progress.hidden=phase!=='preparing';
+    message.textContent=notice;
+  };
+  updateView();
+  return panel(title('Updates'),action,progress,message);
 }
+
 export function renderSettings(app){
   const settings=app.state.settings;
   const set=(key,value)=>app.update(state=>{state.settings[key]=value;},true,true);
@@ -131,16 +143,11 @@ export function renderSettings(app){
     panel(el('h2',{class:'row'},icon('dictionary_info',20),'About'),muted('Hanzi Trainer'),muted('Version 2.6.2 · Web')),
     button(el('span',{class:'row'},icon('license_book',20),el('span',{class:'grow'},'Licenses & Attribution'),icon('word_chevron',18)),()=>app.go('licenses'),'secondary'),
     el('p',{class:'caption'},'Offline and installation'),
-    offlineResources(app),
+    offlineResources(),
     panel(title('Install'),button('Install Hanzi Trainer',busy(async()=>{
       await requestStorage();const instructions=await installApp();if(instructions)app.notify(instructions);
     }))),
-    panel(title('Updates'),button('Check for updates',busy(async()=>{
-      const found=await checkUpdate();app.notify(found?'Preparing or ready to apply.':'You’re up to date.');
-    })),app.updateAvailable?button('Apply prepared update',()=>{
-      if(app.state.session||document.querySelector('dialog[open]')){app.notify('Finish the current Study session or close the editor before applying the update.');return;}
-      if(!applyUpdate())app.notify('The update is still preparing.');
-    },'text'):null),
+    updatesPanel(app),
     panel(title('Backup & Restore'),button('Export backup',()=>download('hanzi-trainer-backup.json',writeBackup(app.state),'application/json')),
       button('Restore backup',()=>pickFile('.json,application/json',async file=>{
         try{

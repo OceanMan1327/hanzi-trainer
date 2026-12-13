@@ -34,7 +34,7 @@ Open the following links in a fresh private browser window before opening Hanzi 
 | Full Dictionary index, 11,979,400 bytes | [index.sqlite.gz](https://oceanman1327.github.io/hanzi-trainer/data/lexicon/index.sqlite.gz?direct-resource=1) |
 | Stroke geometry, 214,983 bytes | [0.hanzi](https://oceanman1327.github.io/hanzi-trainer/data/stroke-order/packs/0.hanzi?direct-resource=1) |
 
-Save elapsed time, HTTP status, and whether each file completes. Some will download instead of opening as a webpage. If direct requests work but the app fails, use **Settings → Offline resources → Copy diagnostics** immediately after a failure. The report includes worker and manifest versions, resource URL and type, expected and received sizes, HTTP status, elapsed time, attempts, abort reasons, integrity and cache status. It also records reported decode errors. It excludes vocabulary, mnemonics and Study answers. The report covers recent attempts in the current worker session.
+Save elapsed time, HTTP status, and whether each file completes. Some will download instead of opening as a webpage. If direct requests work but the app fails, run `await hanziTrainerDiagnostics()` in the browser developer console immediately after a failure. The report includes worker and manifest versions, resource URL and type, expected and received sizes, HTTP status, elapsed time, attempts, abort reasons, integrity and cache status. It also records reported decode errors. It excludes vocabulary, mnemonics and Study answers. The report covers recent attempts in the current worker session.
 
 Real Android Chrome, iOS Safari and installed standalone behavior were not verified in this round. Final access without VPN must be checked on the actual connection in China.
 

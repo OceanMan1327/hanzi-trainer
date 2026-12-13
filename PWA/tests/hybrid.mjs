@@ -61,7 +61,7 @@ async function benchmark(root,hybrid,replay=false){
     const firstUse=metrics(host.traffic.slice());
     if(hybrid){
       await button(page,'Open Settings').click();
-      await button(page,'Download offline resources').click();
+      await button(page,'Download resources').click();
     }else await button(page,'Settings').click();
     await page.getByText('Ready for offline use',{exact:false}).waitFor({timeout:180000});
     const fullMs=Math.round(performance.now()-start);
@@ -204,16 +204,10 @@ async function functional(){
     await button(page,'End session').click();
     await button(page,'Settings').click();
     await button(page,'Light').click();
-    await button(page,'Download offline resources').click();
-    await button(page,'Pause').click();
-    await button(page,'Resume').waitFor();
-    assert.ok((await status(page)).loaded>0);
-    await button(page,'Resume').click();
-    await button(page,'Pause').waitFor();
-    await button(page,'Cancel').click();
-    await button(page,'Download offline resources').waitFor();
     host.flags.failPath='data/lexicon/details/118.json.gz';
-    await button(page,'Download offline resources').click();
+    await button(page,'Download resources').click();
+    await page.getByText('Downloading resources…',{exact:true}).waitFor();
+    assert.ok(await button(page,'Download resources').isDisabled());
     await button(page,'Back').click();
     await heading(page,'Study').waitFor();
     await choose(page,'Topic Vocabulary','Essential Chinese');
@@ -229,12 +223,12 @@ async function functional(){
       await button(page,'End session').click();
     }
     await button(page,'Settings').click();
-    await button(page,'Retry failed downloads').waitFor({timeout:180000});
+    await page.getByText(/Download incomplete/).waitFor({timeout:180000});
     await page.close();
     host.flags.failPath='';
     page=await tab.newPage();
     await page.goto(host.url+'#settings');
-    await button(page,'Download offline resources').click();
+    await button(page,'Download resources').click();
     await page.getByText('Ready for offline use',{exact:false}).waitFor({timeout:180000});
     const result=await status(page);
     assert.ok(result.ready);

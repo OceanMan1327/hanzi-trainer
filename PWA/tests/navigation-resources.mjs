@@ -144,9 +144,7 @@ try{
   assert.deepEqual(direct,[200,11979400]);
   assert.equal(hits.get(index),2);
   await page.goto(url+'#settings');
-  await button('Copy diagnostics').click();
-  await page.getByText('Diagnostics copied.',{exact:true}).waitFor();
-  const diagnostics=JSON.parse(await page.evaluate(()=>navigator.clipboard.readText()));
+  const diagnostics=await page.evaluate(()=>window.hanziTrainerDiagnostics());
   assert.ok(diagnostics.workerVersion);
   assert.ok(diagnostics.attempts.some(r=>r.url.endsWith(index)&&r.durationMs>15000&&r.integrity==='passed'));
   assert.ok(diagnostics.attempts.some(r=>r.stage==='http'&&r.httpStatus===404));

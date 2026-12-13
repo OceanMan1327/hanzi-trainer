@@ -1,5 +1,16 @@
 # Hanzi Trainer PWA test report
 
+## UI polish and update management
+
+Production build `fbd1fdcd5942041a` contains 235 resources and was tested under `/hanzi-trainer/`.
+
+- **Search.** The 2 px outline plus its 2 px offset extended beyond the sticky container’s top padding and into the result counter. Shared spacing now keeps the full focus ring inside the scrollable area and leaves a gap before the counter. Chromium checked all 42 search screens, including all 40 preset groups, at 320 CSS pixels in both themes. Representative searches also passed while scrolling and with a reduced viewport. Focus caused no layout shift, and clearing the field still worked.
+- **Offline resources.** Settings now exposes Download resources and Check offline resources. The former verifies the active cache before requesting missing files. The latter checks local data while offline. Tests covered initial and partial readiness, download in progress, full readiness, interrupted download and retry, and detection and targeted repair of a corrupted file. Developer diagnostics remain available through `await hanziTrainerDiagnostics()` in the console.
+- **Updates.** A single button shows check, checking, preparation, apply, and applying states. The preparation bar is indeterminate. The Chromium suite passed no-update, check failure, preparation failure, activation failure and retry, navigation during preparation, reload with a staged update, and the active Study guard.
+- **Synchronization.** Previously, the activated worker counted only its shell cache until compatible data was requested or downloaded into it. The active worker now verifies and reuses compatible files from earlier caches before reporting readiness. The current cache calculation excludes later staging caches and discards late answers from a superseded controller. Tests confirmed that a shell-only update kept full readiness, a data update counted only its missing asset, and neither case re-fetched the verified Dictionary index. Manual verification agreed with the automatic calculation.
+- **Stroke Order.** The selected character now uses a rounded accent border and background. Chromium checked one-, two-, three- and repeated-character selectors in both themes. The highlight stayed on one position without moving the selector layout.
+- All nine unit tests passed. Browser suites also passed for hybrid startup and reconnection, Study and personal data, backup restoration, Hanzi rendering, and slow resource transfer. Physical Android, iOS, installed standalone, and native keyboard behavior were outside the browser runs.
+
 ## Hanzi rendering fix
 
 Production build `82e1bf71a932f887` was verified on 2026-12-13. Before the fix, the shared tone formatter returned a nested array for each colored span. The initial renderer flattened those arrays. Word Details and the Study pronunciation redraw passed each inner array directly to `replaceChildren`, which converted it to text. A Chromium reproduction produced the reported `,[object HTMLSpanElement]` for both 爱 and 愛.

@@ -17,7 +17,7 @@ let renderedRoute;
 history.scrollRestoration='manual';
 const app={
   state:null, groups, knownKeys:new Map(), completed:null, studyExpanded:null, wordsExpanded:new Set(),
-  showKeyboard:false, keyboardInput:null, afterRender:null, updateAvailable:false,
+  showKeyboard:false, keyboardInput:null, afterRender:null,
   go(path){
     if(location.hash==='#'+path){this.render();return;}
     this.showKeyboard=false;
@@ -297,13 +297,7 @@ async function run(){
   finally{refreshing=false;}
 }
 const startup=run();
-startOffline(data=>{
-  if(data.type==='update'){app.updateAvailable=true;if(loaded&&route()[0]==='settings')app.render(true);}
-  if(data.type==='update-failed'&&loaded){
-    app.updateAvailable=false;
-    app.notify('The update could not be prepared. You can keep using this version.');
-  }
-}).then(async status=>{
+startOffline().then(async status=>{
   await startup;
   if(!app.state||!status||app.state.settings.offlineTipShown)return;
   let show=false;

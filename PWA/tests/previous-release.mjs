@@ -58,7 +58,7 @@ try{
   updated=true;
   await button('Check for updates').click();
   await button('Apply prepared update').click();
-  await button('Copy diagnostics').waitFor();
+  await button('Download resources').waitFor();
   await button('Back').click();
   await openPreset();
   await page.locator('.word-row').first().click();
