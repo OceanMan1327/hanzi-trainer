@@ -178,7 +178,7 @@ function searchable(queryKey,initialTotal,onInput){
   input.addEventListener('input',event=>{if(!event.isComposing)search();});
   input.addEventListener('compositionend',search);
   const clear=button(icon('clear_search'),()=>{input.value='';search();input.focus();},'icon clear',{'aria-label':'Clear search'});
-  return {input,counter,element:el('div',{class:'search-wrap'},icon('search',21,'search-icon'),input,clear,counter)};
+  return {input,counter,element:el('div',{class:'search-wrap'},el('div',{class:'search-field'},icon('search',21,'search-icon'),input,clear),counter)};
 }
 function browseList(app,group,restoreTop){
   const id=group?.id??'all',total=group?.count??121792;
