@@ -1,6 +1,7 @@
 import {el,button,panel,title,muted,dialog,confirmAction,formatSpans} from './dom.mjs';
 import {hanKey,pinyinKey,numberedPinyin,typedPinyin,meanings,hanziSpans,pinyinSpans,tones} from './logic.mjs';
 import {icon} from './icons.mjs';
+import {strokePlayer} from './stroke-player.mjs';
 import {identify,saveWord,copyWord,deleteWord} from './storage.mjs';
 import {hanCharacters,characters,partsFor,strokes} from './graphics.mjs';
 const joinReadings=word=>word.readings.map(r=>r.pinyin).join(' / ');
@@ -148,69 +149,45 @@ export function strokePanel(app,text){
   if(!chars.length)return el('div');
   const selector=el('div',{class:'row stroke-selector'}),area=el('div',{class:'glyph-area'});
   const block=panel(title('Stroke Order'),selector,area);
-  let generation=0,frame=0;
+  let generation=0,player;
   async function show(index){
     const run=++generation;
-    cancelAnimationFrame(frame);
+    player?.dispose();
+    player=undefined;
     for(const [i,button] of [...selector.children].entries())button.setAttribute('aria-pressed',String(i===index));
     area.replaceChildren(muted('Opening stroke order…'));
     let glyph;
     try{glyph=await strokes(chars[index]);}catch(error){if(run===generation)area.replaceChildren(muted(error.message),button('Retry',()=>show(index)));return;}
-    if(run!==generation)return;
+    if(run!==generation||!block.isConnected)return;
     if(!glyph){area.replaceChildren(muted('Stroke order unavailable'));return;}
     const drawing=svg('svg',{viewBox:'0 0 1024 1024',class:'glyph',role:'img','aria-label':'Stroke diagram for '+chars[index]});
     drawing.append(svg('rect',{x:1,y:1,width:1022,height:1022,rx:22,fill:'var(--elevated)',stroke:'var(--stroke-border)','stroke-width':5}),
       svg('path',{d:'M512 0 V1024 M0 512 H1024 M0 0 L1024 1024 M1024 0 L0 1024',stroke:'var(--grid)','stroke-width':3,
         'stroke-dasharray':'14 11'}));
-    const group=svg('g',{transform:'translate(0 900) scale(1 -1)'});
-    const definitions=svg('defs');
-    const ink=glyph.strokes.map((d,i)=>{
-      const clipId='stroke-'+crypto.randomUUID();
-      const clip=svg('clipPath',{id:clipId});clip.append(svg('path',{d}));definitions.append(clip);
-      const contour=svg('path',{d}),trace=svg('polyline',{points:glyph.medians[i].map(p=>p.join(',')).join(' '),
-        'clip-path':'url(#'+clipId+')',fill:'none',stroke:'var(--accent)','stroke-width':200,'stroke-linecap':'round',
-        'stroke-linejoin':'round',pathLength:1,'stroke-dasharray':'1 1'});
-      group.append(contour,trace);return {contour,trace};
-    });
-    drawing.append(definitions,group);
+    const target=svg('g');
+    drawing.append(target);
     const total=glyph.strokes.length;
-    const position=el('span',{class:'muted'});
+    const position=el('span',{class:'muted'},'Stroke '+total+' / '+total);
     const speed=el('select',{'aria-label':'Stroke speed',onChange:()=>app.update(s=>{s.settings.strokeSpeed=Number(speed.value);},false)},
       [.5,1,1.5,2].map(value=>el('option',{value,selected:value===app.state.settings.strokeSpeed},value.toFixed(1)+'x')));
-    const durations=glyph.medians.map(path=>{
-      const length=path.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p[0]-path[i][0],p[1]-path[i][1]),0);
-      return Math.max(260,Math.min(850,length*.42));
-    });
-    let count=total,elapsed=0,playing=false,previous=null;
-    let playbackSpeed=Number(speed.value);
-    function draw(){
-      ink.forEach(({contour,trace},i)=>{
-        const fraction=i===count?elapsed/durations[i]:0;
-        contour.setAttribute('fill',i<count?'var(--accent-text)':'var(--stroke)');
-        trace.setAttribute('visibility',i===count&&fraction>0?'visible':'hidden');
-        trace.setAttribute('stroke-dashoffset',1-fraction);
-      });
-      const step=Math.min(total,count+(playing?1:0));
-      position.textContent='Stroke '+step+' / '+total;
-      play.setAttribute('aria-disabled',String(playing));
-    }
-    function tick(time){
-      if(!block.isConnected||run!==generation)return;
-      if(previous!==null)elapsed+=Math.min(time-previous,50)*playbackSpeed;
-      previous=time;
-      while(count<total&&elapsed>=durations[count])elapsed-=durations[count++];
-      playing=count<total;
-      draw();
-      if(playing)frame=requestAnimationFrame(tick);
-    }
-    function start(){
+    let playing=false;
+    const play=button([icon('stroke_play',20),'Play'],async()=>{
       if(playing)return;
-      count=0;elapsed=0;playing=true;previous=null;playbackSpeed=Number(speed.value);
-      draw();frame=requestAnimationFrame(tick);
-    }
-    const play=button([icon('stroke_play',20),'Play'],start,'primary stroke-play');
+      playing=true;
+      play.setAttribute('aria-disabled','true');
+      position.textContent='Stroke 0 / '+total;
+      try{
+        await current.play(Number(speed.value),count=>{position.textContent='Stroke '+count+' / '+total;});
+      }catch{
+        if(run===generation&&block.isConnected)app.notify('Could not play Stroke Order. Try again.');
+      }finally{
+        playing=false;
+        play.setAttribute('aria-disabled','false');
+      }
+    },'primary stroke-play',{'aria-disabled':'false'});
     area.replaceChildren(drawing,position,el('div',{class:'row stroke-controls'},play,speed));
-    draw();
+    const current=strokePlayer(target,chars[index],glyph,Number(speed.value));
+    player=current;
   }
   for(const [index,ch] of chars.entries())selector.append(button(ch,()=>show(index),'text',{lang:'zh','aria-label':'Select '+ch+', character '+(index+1)+' of '+chars.length}));
   show(0);

@@ -1,5 +1,16 @@
 # Hanzi Trainer PWA test report
 
+## Native Stroke Order playback
+
+Production build `989ad27d242de3c8` was verified on the GitHub Pages-style subpath in mobile Chromium.
+
+- Reproduced the pre-patch production SVG mask for 谢. At a sampled 2% time point its round cap painted 99.9% of the shortest stroke. The supplied original Replay and Native GIF reference each covered 11.1%.
+- Compared sampled masks for 谢, 必, 永, 我, 你, 好, 星, 期, 一 and 小 with the supplied reference. Ran the production player for all ten characters at 0.5x, 1.0x, 1.5x and 2.0x. Actual SVG frames showed gradual reveal and the completed-stroke counter advanced through every stroke. 谢’s shortest stroke took 235 ms in the 1.0x Chromium run.
+- Verified compound-word playback for 谢谢, 你好 and 星期, including changing selection during playback, pressing Play again and leaving the page. The matrix ran with browser networking turned off and a test host configured to return 503. It reported no requests to external origins.
+- All nine unit tests passed. Existing navigation, playback, slow resource transfer, first setup and staged update browser regressions passed. Physical Android Chrome, iOS Safari and installed standalone mode were outside these runs.
+
+[Implementation and reference measurements](PWA/STROKE_ANIMATION_REPORT.md). To reproduce the browser suite, build with `npm run build` and run `node tests/stroke-animation.mjs` with the Chromium and Playwright variables described below. An optional `PWA_STROKE_BASELINE` can point at the previous production build for the live baseline check.
+
 ## First Launch Offline Initialization
 
 Production build `6a224daf8d6a38ec` contains 235 verified offline resources totaling 39,475,859 bytes. Compared the supplied HTML reference and the production screen in Chromium at 393 CSS pixels. The implementation uses the existing launcher icon, follows the system theme during setup, and honors reduced motion. The resource stages, byte count, percentage and throughput come from worker state.
