@@ -89,6 +89,7 @@ try{
   assert.equal(await marker(page),'complete');
   for(const [path,count] of priorData)assert.equal(requests.get(path),count,path);
   assert.equal(requests.get(delayed),1);
+  assert.equal(requests.get('data/character-breakdown/etymology.json.gz'),1);
   await page.close();
 
   unavailable=true;
@@ -97,6 +98,12 @@ try{
   await page.goto(url);
   await heading('Study').waitFor();
   assert.equal(await heading('Preparing your app').count(),0);
+  await button('Dictionary').click();
+  await page.getByRole('searchbox').fill('星期');
+  await page.locator('.word-row .hanzi').getByText('星期',{exact:true}).first().click();
+  await heading('Character Breakdown').waitFor();
+  assert.match(await page.locator('.breakdown-card').first().textContent(),/Etymology/);
+  await button('Back').click();
   await button('Settings').click();
   await page.getByText('Ready for offline use',{exact:true}).waitFor();
   await page.evaluate(async path=>{

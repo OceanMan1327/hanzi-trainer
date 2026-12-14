@@ -1,7 +1,28 @@
 {
-  "words": {},
+  "words": {
+    "星期": "Picture one week on a calendar beneath a row of stars from 星, with 期 marking the time period.",
+    "学习": "Picture the child in 学 studying one new thing, then practicing it again and again in 习.",
+    "电脑": "Picture electricity from 电 powering the brain 脑 inside your computer.",
+    "图书馆": "Follow a map 图 to the building 馆 full of books 书: the library.",
+    "计算机": "Picture a machine 机 counting 算 every number you enter in your calculation 计.",
+    "实事求是": "Picture a detective starting with real events 实事 and looking 求 for what is true 是."
+  },
   "characters": {
-    "休": "A person resting against a tree.",
-    "息": "Taking a moment to breathe."
+    "休": "Picture a person leaning on a tree to rest.",
+    "息": "Taking a moment to breathe.",
+    "星": "Imagine a star being born above 生 in the night sky.",
+    "期": "Picture a calendar whose pages turn each time the moon 月 completes a period.",
+    "妈": "Think of a mother 女 calling “mā!” to her child across a field, while 马 gives a sound cue.",
+    "好": "Picture a woman 女 giving her child 子 a thumbs-up: good!",
+    "清": "Picture water 氵 so clear you can see a blue-green 青 pebble at the bottom.",
+    "情": "Picture a heart 忄 turning blue 青 with emotion.",
+    "请": "Picture someone speaking 讠 politely to ask for a blue-green 青 pen.",
+    "晴": "Picture the sun 日 shining through a clear blue 青 sky.",
+    "明": "Picture the sun 日 and moon 月 lighting up a bright room.",
+    "谢": "Picture an archer 射 turning to say 讠 “thank you.”",
+    "语": "Picture someone speaking 讠 the word 吾 in an old language.",
+    "想": "Picture your heart 心 thinking of someone as you look at their picture 相.",
+    "学": "Picture the child 子 at the bottom of 学 getting ready to learn.",
+    "国": "Picture a jewel 玉 inside a border 囗 that marks a country."
   }
 }

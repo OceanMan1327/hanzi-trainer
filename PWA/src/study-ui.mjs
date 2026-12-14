@@ -60,7 +60,8 @@ export async function renderStudy(app,{autofocus=false}={}) {
       muted(Math.round((total?progress/total:0)*100)+'%')));
   if(current(session)===undefined)return [top,panel(title(total?'All characters completed!':'No characters remaining'),
     muted(total?'You’ve practiced all '+total+' characters.':'Choose a group to study again.'),
-    total?button('Start Again',()=>start(app),'primary'):null,button('Choose group',()=>{app.completed=null;app.render();},'text'))];
+    el('div',{class:'study-actions'},total?button('Start Again',()=>start(app),'primary'):null,
+      button('Choose group',()=>{app.completed=null;app.render();},'secondary choose-group')))];
   const word=session.group===MY_GROUP?app.state.words.find(w=>w.id===current(session)):await app.rpc('entry',current(session),session.group);
   if(!word)return [top,panel(muted('This word is unavailable.'),button('End session',end))];
   const revealed=result(session),hanzi=el('div',{class:'hanzi',lang:'zh'},showHanzi(app,word,{reveal:Boolean(revealed)}));
@@ -106,7 +107,8 @@ export async function renderStudy(app,{autofocus=false}={}) {
     revealed==='skipped'?muted('No answer submitted'):[muted('Your answer'),el('div',{class:'row answer-value'},
       el('span',{class:'grow'},session.answer),el('span',{'aria-hidden':'true'},revealed==='correct'?'✓':'✕'))]);
   return [top,card,outcome,readingPanel(app,word,()=>hanzi.replaceChildren(showHanzi(app,word))),
-    breakdownPanels(app,word,true),personalMnemonic(app,word),button('Continue',async()=>{
+    el('div',{class:'study-reveal'},breakdownPanels(app,word,true),el('div',{class:'study-actions'},
+      personalMnemonic(app,word),button('Continue',async()=>{
       await app.update(state=>{
         if(state.session?.id!==session.id||current(state.session)!==word.id)return;
         const advanced=next(state.session);
@@ -114,7 +116,7 @@ export async function renderStudy(app,{autofocus=false}={}) {
         else state.session=advanced;
       },false);
       app.render(false,{autofocus:true});
-    },'primary')];
+    },'primary')))];
 }
 async function start(app){
   if(app.starting)return;

@@ -8,6 +8,7 @@ const licenses=[
   ['CC-CEDICT','data/lexicon/NOTICES.txt','licenses/CC-BY-SA-4.0.txt'],
   ['Hanzi Writer','data/stroke-order/licenses/HANZI-WRITER-MIT.txt','stroke-order/licenses/HANZI-WRITER-COPYING.md'],
   ['Hanzi Writer Data','data/stroke-order/licenses/ARPHICPL.TXT','stroke-order/licenses/ARPHICPL-zh-CN.txt','stroke-order/licenses/ARPHICPL-zh-TW.txt'],
+  ['Hanzi Etymology Dictionary / Dong Chinese','data/character-breakdown/ETYMOLOGY-NOTICES.txt','licenses/CC-BY-SA-4.0.txt'],
   ['Make Me a Hanzi','data/character-breakdown/COPYING.txt','character-breakdown/LGPL.txt','character-breakdown/GPL.txt'],
   ['HSK Vocabulary','data/lexicon/NOTICES.txt'],
   ['SUBTLEX-CH','data/lexicon/NOTICES.txt'],

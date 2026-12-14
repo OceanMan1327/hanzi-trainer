@@ -1,0 +1,26 @@
+Hanzi Trainer etymology data
+The source is Hanzi Etymology Dictionary by lbm364dl and contributors.
+https://github.com/lbm364dl/hanzi-etymology-dict
+Repository schema and supporting dossiers consulted at ff8378b728bd38282cbf10ef8e951d4bc1371e73 (2026-09-28).
+The hosted machine-readable snapshot is identified separately by its exact SHA-256.
+https://lbm364dl.github.io/hanzi-etymology-dict/data.json.gz
+bbde32f687b257435dbe53754741c98a7c000aaea69477183345248889db60dc
+
+The adapted Dong Chinese explanations and component role data are distributed under CC BY-SA 4.0.
+Dong Chinese by Peter Olson and contributors: https://www.dong-chinese.com/wiki
+License: https://creativecommons.org/licenses/by-sa/4.0/
+Structured roles supplement only records with an attributable Dong Chinese note in the aggregate.
+Dong Chinese snapshot: 2026-12-02, SHA-256 6b7a224ec6928b151b9f39ef6412e8bb6f7d1917892f45f801f3b6a1f3c70236.
+https://data.dong-chinese.com/dictionary/dong-chinese-dictionary-2026-12-02.jsonl
+The importer excludes inherited and flagged notes and preserves color only for a matching modern component.
+A few short Hanzi Trainer editorial adaptations retain origin labels in the data. The 星 note also
+uses historical information from the Chinese Wiktionary discussion of 星 which cites Ji Xusheng.
+https://en.wiktionary.org/wiki/%E6%98%9F
+Wiktionary extraction terms are recorded upstream as CC BY-SA 3.0.
+https://creativecommons.org/licenses/by-sa/3.0/
+The component dictionary glosses and readings are from the locally bundled Make Me a Hanzi
+dictionary, with its separate license and source notice in this directory.
+
+The prepared resource excludes inferred component assignments and source records with unclear
+redistribution terms. See tools/prepare-etymology.mjs for the reproducible transformation.
+Built-in mnemonics are locally authored learning aids. They are separate from etymology.

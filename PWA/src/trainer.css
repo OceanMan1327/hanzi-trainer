@@ -106,9 +106,6 @@ input[type=radio],input[type=range]{accent-color:var(--accent)}
 svg.glyph{width:min(100%,240px);height:auto;display:block;margin:auto}
 .glyph-area{color:var(--accent-text);text-align:center}
 .writing{touch-action:none}
-.breakdown-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:8px}
-.breakdown-grid .panel{margin:0;padding:10px}
-.breakdown-grid .glyph{width:80px}
 details{margin:8px 0}
 summary{cursor:pointer;min-height:42px;display:flex;align-items:center;gap:8px}
 .panel summary>*{min-width:0;overflow-wrap:anywhere}
@@ -182,3 +179,26 @@ body[data-initial-setup]>main{min-height:100%;display:grid;place-items:center;
 .stroke-controls .stroke-play,.stroke-controls select{width:auto}
 .stroke-play .ui-icon{margin-right:6px}
 .stroke-play[aria-disabled=true]{opacity:.65}
+
+.information-heading{display:flex;align-items:center;gap:8px;font-size:19px;font-weight:650;margin:0 0 8px}
+.information-heading svg{flex:none;color:var(--accent)}
+.personal-heading{justify-content:space-between;margin-bottom:8px}
+.personal-heading .information-heading{margin:0}
+.breakdown-card{padding:13px;margin:0 0 8px;overflow-wrap:anywhere}
+.breakdown-row{display:flex;gap:12px;align-items:center}
+.breakdown-glyph{width:clamp(60px,19vw,76px);flex:none;text-align:center}
+.breakdown-glyph .glyph{display:block;width:100%;height:auto}
+.breakdown-glyph .hanzi{font-size:44px}
+.breakdown-info{flex:1;min-width:0}
+.breakdown-title{display:flex;gap:4px 7px;flex-wrap:wrap;align-items:baseline;font-size:14px}
+.breakdown-title strong{font-size:21px}
+.breakdown-title .muted,.breakdown-component .muted{font-size:12px}
+.breakdown-card hr{border:0;border-top:1px solid var(--stroke-border);margin:7px 0}
+.breakdown-component{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:baseline;font-size:13px;padding:2px 0}
+.breakdown-link.text{min-width:0;min-height:0;padding:0;text-align:start;font:inherit;overflow-wrap:anywhere}
+.breakdown-etymology{margin:0;font-size:13px}
+.breakdown-etymology b{color:var(--foreground)}
+.study-reveal,.study-actions{display:grid;gap:12px}
+.study-reveal .information:last-child>.panel:last-child{margin-bottom:0}
+.study-actions>.choose-group{color:var(--accent-text)}
+.study-actions>div>button{width:100%}

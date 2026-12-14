@@ -54,6 +54,8 @@ export async function characters() {
     })(),
     read('./data/character-breakdown/mnemonics.json').then(r=>r.json()),
     read('./data/character-breakdown/verified-geometry.json').then(r=>r.json()),
+    (async()=>{const path='./data/character-breakdown/etymology.json.gz';
+      return decodeGzip(await read(path),path,r=>r.json());})(),
   ]).catch(error=>{reference=undefined;throw error;});
   return reference;
 }

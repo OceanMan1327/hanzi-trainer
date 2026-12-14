@@ -30,7 +30,7 @@ async function serve(development){
     const relative=pathname.slice(base.length)||'index.html';
     if(development&&relative.startsWith('__legacy__/')){res.writeHead(404);res.end();return;}
     const asset=/^(?:data\/|vendor\/|icons\/|lexicon-worker\.js$|manifest\.webmanifest$)/u.test(relative);
-    if(vite&&!asset){
+    if(vite&&(!asset||relative==='vendor/hanzi-writer.mjs')){
       vite.middlewares(req,res,()=>{res.writeHead(404);res.end();});
       return;
     }

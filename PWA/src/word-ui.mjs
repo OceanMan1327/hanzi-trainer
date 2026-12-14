@@ -7,6 +7,8 @@ import {hanCharacters,characters,partsFor,strokes} from './graphics.mjs';
 const joinReadings=word=>word.readings.map(r=>r.pinyin).join(' / ');
 const first=text=>text?.split(';')[0]??'';
 const short=text=>{const chars=[...text];return chars.length>4?chars.slice(0,4).join('')+'…':text;};
+export const sectionHeading=(label,name)=>el('h2',{class:'information-heading'},icon(name,22),label);
+const information=(label,name,...content)=>el('section',{class:'information'},sectionHeading(label,name),content);
 const dictionaryId=word=>word.source==='dictionary'?'dictionary:'+word.key:identify(word);
 const svg=(name,attrs={})=>{
   const node=document.createElementNS('http://www.w3.org/2000/svg',name);
@@ -43,7 +45,7 @@ function linkedDefinition(app,text,links=[]){
 export function readingPanel(app,word,changed){
   const preferred=app.state.preferred[dictionaryId(word)];
   const select=['hanzi','both'].includes(app.state.settings.tones)&&new Set(word.readings.map(r=>pinyinKey(r.pinyin))).size>1;
-  const block=panel(title('Pronunciations & meanings'));
+  const block=panel();
   let preferredButtons=[];
   for(const reading of word.readings){
     const row=el('div',{class:'reading-row'});
@@ -76,7 +78,7 @@ export function readingPanel(app,word,changed){
     row.append(pinyin,el('ol',{},reading.definitions.map((text,i)=>el('li',{},linkedDefinition(app,text,reading.links?.[i]?.links)))));
     block.append(row);
   }
-  return block;
+  return information('Pronunciations & meanings','license_book',block);
 }
 export function wordDetails(app,word){
   const glyph=el('div',{class:'hanzi',lang:'zh'});
@@ -92,8 +94,8 @@ export function wordDetails(app,word){
     el('div',{class:'pinyin'},showPinyin(app,joinReadings(word))),
     traditional),
   readingPanel(app,word,redraw)];
-  if(word.classifiers?.length)sections.push(panel(title('Measure words'),word.classifiers.map(link=>
-    linkedDefinition(app,link.pinyin,[link]))));
+  if(word.classifiers?.length)sections.push(information('Measure words','layers',panel(word.classifiers.map(link=>
+    linkedDefinition(app,link.pinyin,[link])))));
   sections.push(strokePanel(app,word.chinese),breakdownPanels(app,word,false),personalMnemonic(app,word));
   return sections;
 }
@@ -107,40 +109,65 @@ function glyphSvg(glyph,colors=[]){
   diagram.append(outlines);
   return diagram;
 }
+export function contextualReadings(word,size){
+  const variants=(word.readings??[]).map(r=>{
+    const text=typedPinyin(r.pinyin,r.pinyin.length).text;
+    const spans=pinyinSpans(text);
+    let at=0;
+    for(const span of spans){
+      if(!/^[\s'’]*$/u.test(text.slice(at,span.start)))return [];
+      at=span.end;
+    }
+    return spans.length===size&&/^[\s'’]*$/u.test(text.slice(at))?
+      spans.map(span=>text.slice(span.start,span.end)): [];
+  });
+  return Array.from({length:size},(_,i)=>{
+    const readings=new Set(variants.map(v=>v[i]));
+    return readings.size===1?[...readings][0]:undefined;
+  });
+}
+export function orderedComponents(components,entry,roleOrder){
+  return components.map((part,index)=>{
+    const role=entry?.roles[part.symbol]??'Unknown';
+    return {...part,index,role,priority:roleOrder.indexOf(role)};
+  }).sort((a,b)=>a.priority-b.priority);
+}
 export function breakdownPanels(app,word,compact){
-  const container=el('div');
-  characters().then(async([data,mnemonics,verified])=>{
-    const chars=hanCharacters(word.chinese).filter(ch=>data.has(ch));
-    const cards=[];
-    for(const [index,ch] of chars.entries()){
-      const entry=data.get(ch),{label,components}=partsFor(entry);
-      const glyph=verified[ch]&&components.length?await strokes(ch):null;
-      const colors=entry.matches?.map(path=>{
+  const container=el('div',{class:'breakdown-sections'});
+  characters().then(async([data,mnemonics,verified,etymology])=>{
+    const chars=hanCharacters(word.chinese);
+    const readings=contextualReadings(word,chars.length);
+    const cards=await Promise.all(chars.map(async(ch,index)=>{
+      const entry=data.get(ch);
+      const note=etymology.entries[ch];
+      const {components}=partsFor(entry);
+      const glyph=await strokes(ch);
+      const colors=verified[ch]===glyph?.strokes.length?entry?.matches?.map(path=>{
         const i=path?components.findIndex(c=>c.path===path.join(',')):-1;
         return i<0?undefined:i;
-      })??[];
-      const picture=el('div',{class:'glyph-area'},glyph?glyphSvg(glyph,colors):el('span',{class:'hanzi',lang:'zh'},ch));
-      const info=el('div',{},label?muted(label):null,entry.radical&&!compact?el('p',{},'Radical · '+entry.radical):null,
-        components.map((part,i)=>{
-          const component=data.get(part.symbol);
-          const content=part.symbol+(component?.definition?' · '+first(component.definition):'');
-          return !compact&&component?button(content,()=>app.openComponent(part.symbol),'text',{style:'color:var(--part-'+i%4+')'}):
-            el('p',{style:'color:var(--part-'+i%4+')'},content);
-        }));
-      if(!compact&&entry.etymology){
-        const {hint,semantic,phonetic}=entry.etymology;
-        if(hint||semantic||phonetic)info.append(el('h3',{class:'row'},icon('license_book',18),'Etymology'),muted([hint,semantic&&'Meaning component · '+semantic,
-          phonetic&&'Sound component · '+phonetic].filter(Boolean).join(' · ')));
-      }
-      const note=compact&&mnemonics.characters[ch]?muted(mnemonics.characters[ch]):null;
-      cards.push(compact?panel(picture,info,note):el('details',{open:index===0,class:'panel'},
-        el('summary',{},el('strong',{lang:'zh'},ch),el('span',{},entry.pinyin?.[0]??''),muted(first(entry.definition)),
-          entry.matches?.length?muted(entry.matches.length+' strokes'):null,icon('word_chevron',18,'summary-chevron')),picture,info,note));
-    }
-    const hints=compact?[]:[...new Set(chars)].flatMap(ch=>mnemonics.characters[ch]?[muted(ch+' · '+mnemonics.characters[ch])]:[]);
-    if(mnemonics.words[word.chinese])hints.unshift(muted(mnemonics.words[word.chinese]));
-    if(cards.length)container.append(el('h2',{class:'row'},icon(compact?'mnemonic':'layers',20,'accent'),compact?'Mnemonic':'Character Breakdown'),el('div',{class:compact?'breakdown-grid':''},cards));
-    if(hints.length)container.append(panel(el('h2',{class:'row'},icon('mnemonic',20,'accent'),'Mnemonic'),hints));
+      })??[]:[];
+      const picture=el('div',{class:'breakdown-glyph'},glyph?glyphSvg(glyph,colors):el('span',{class:'hanzi',lang:'zh'},ch));
+      const pinyin=readings[index]??(!word.readings?.length?(entry?.pinyin?.length===1?entry.pinyin[0]:note?.pinyin):undefined);
+      const info=el('div',{class:'breakdown-info'},el('div',{class:'breakdown-title'},
+        el('strong',{lang:'zh'},ch),pinyin?el('b',{},showPinyin(app,pinyin)):null,
+        note?.meaning||entry?.definition?el('span',{class:'muted'},note?.meaning??first(entry.definition)):null));
+      if(components.length)info.append(el('hr'),...orderedComponents(components,note,etymology.roleOrder).map(part=>{
+        const ref=data.get(part.symbol), details=note?.parts?.[part.symbol];
+        const reading=part.role==='Sound'?(details?.pinyin??(ref?.pinyin?.length===1?ref.pinyin[0]:null)):null;
+        const text=[part.symbol,reading,details?.meaning??first(ref?.definition)].filter(Boolean).join(' · ');
+        const style=colors.includes(part.index)?'color:var(--part-'+part.index%4+')':undefined;
+        const content=!compact&&ref&&part.symbol!==ch?button(text,()=>app.openComponent(part.symbol),'text breakdown-link',{style}):
+          el('span',{style},text);
+        return el('div',{class:'breakdown-component'},content,el('span',{class:'muted'},part.role));
+      }));
+      return el('article',{class:'panel breakdown-card'},el('div',{class:'breakdown-row'},picture,info),
+        note?.text?[el('hr'),el('p',{class:'breakdown-etymology muted',title:note.source},el('b',{},'Etymology: '),note.text)]:null);
+    }));
+    const wordHint=mnemonics.words[word.chinese];
+    const hints=wordHint?[el('p',{class:'note'},wordHint)]:[...new Set(chars)].flatMap(ch=>
+      mnemonics.characters[ch]?[el('p',{class:'note'},ch+' · '+mnemonics.characters[ch])]:[]);
+    if(cards.length)container.append(information('Character Breakdown','layers',cards));
+    if(hints.length)container.append(information('Mnemonic','mnemonic',panel(hints)));
   }).catch(error=>{container.replaceChildren(muted(error.message),button('Retry',()=>container.replaceWith(breakdownPanels(app,word,compact))));});
   return container;
 }
@@ -148,7 +175,7 @@ export function strokePanel(app,text){
   const chars=hanCharacters(text);
   if(!chars.length)return el('div');
   const selector=el('div',{class:'row stroke-selector'}),area=el('div',{class:'glyph-area'});
-  const block=panel(title('Stroke Order'),selector,area);
+  const block=panel(selector,area);
   let generation=0,player;
   async function show(index){
     const run=++generation;
@@ -191,13 +218,13 @@ export function strokePanel(app,text){
   }
   for(const [index,ch] of chars.entries())selector.append(button(ch,()=>show(index),'text',{lang:'zh','aria-label':'Select '+ch+', character '+(index+1)+' of '+chars.length}));
   show(0);
-  return block;
+  return information('Stroke Order','word_edit',block);
 }
 export function personalMnemonic(app,word){
   const existing=app.personal(word);
   const block=el('div');
-  if(existing?.note)block.append(panel(el('div',{class:'row'},el('h2',{class:'row grow'},icon('notebook',20,'accent'),'Personal mnemonic'),
-    button(icon('word_edit',20),edit,'icon',{'aria-label':'Edit mnemonic'})),el('p',{class:'note'},existing.note)));
+  if(existing?.note)block.append(el('section',{class:'information'},el('div',{class:'row personal-heading'},sectionHeading('Personal Mnemonic','notebook'),
+    button(icon('word_edit',20),edit,'icon',{'aria-label':'Edit mnemonic'})),panel(el('p',{class:'note'},existing.note))));
   else block.append(button('+ Add mnemonic',edit));
   function edit(){
     const textarea=el('textarea',{rows:4,placeholder:'Write your own mnemonic…',value:existing?.note??''});
